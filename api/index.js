@@ -507,6 +507,7 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
 <meta name="description" content="${e(metaDesc)}">
 ${metaKw ? `<meta name="keywords" content="${e(metaKw)}">` : ''}
 <meta name="robots" content="${robotsMeta}">
+<meta name="msvalidate.01" content="C2946348E208329769E9836E6B15E6AD">
 <link rel="canonical" href="${e(canonicalUrl)}">
 <meta property="og:type" content="${e(ogType)}">
 <meta property="og:site_name" content="${e(site)}">

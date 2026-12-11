@@ -128,9 +128,9 @@ function buildInitialState() {
     accent2: '#8668ff',
     default_theme: 'dark',
     theme_toggle: '1',
-    meta_title: 'Gamevoo Online - Free Online Games & Editorial Guides',
-    meta_description: 'Play thousands of free HTML5 games instantly in your browser and explore gaming guides, strategy tips, and digital insights.',
-    meta_keywords: 'free online games, browser games, html5 games, puzzle games, arcade games, gaming guides',
+    meta_title: 'Gamevoo Online — Play 24,800+ Free Online HTML5 Games',
+    meta_description: 'Play 24,800+ free online HTML5 games instantly on Gamevoo Online (gamevoo.online). Action, Racing, Puzzle, Shooting, Arcade & Multiplayer games—no downloads required!',
+    meta_keywords: 'gamevoo online, gamevoo, free online games, browser games, html5 games, action games, puzzle games, racing games, arcade games',
     footer_text: '',
     home_about: '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into 2,400+ curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore 19 categories, discover new releases, save your favorites, and read our editorial blog packed with gaming guides and browser optimization advice.</p>',
     per_page: '48',
@@ -416,7 +416,7 @@ function navCategories(st) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame = false) {
+function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame = false, seo = {}) {
   const site = getSet(st, 'site_name', 'Gamevoo Online');
   const accent = getSet(st, 'accent', '#6842ff');
   const accent2 = getSet(st, 'accent2', '#8668ff');
@@ -427,6 +427,15 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
   const cats = navCategories(st);
   const fpages = st.pages.filter((p) => p.footer).sort((a, b) => (a.sort - b.sort) || (a.id - b.id));
   const t = title || getSet(st, 'meta_title', site);
+  const metaDesc = seo.description || getSet(st, 'meta_description');
+  const metaKw = getSet(st, 'meta_keywords');
+  const canonicalUrl = seo.canonical || baseUrl;
+  const ogImg = seo.image || (baseUrl.replace(/\/$/, '') + '/assets/img/post-1.jpg');
+  const ogType = seo.type || 'website';
+  const robotsMeta = seo.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+  const ldScripts = Array.isArray(seo.jsonLd)
+    ? seo.jsonLd.map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/<\//g, '<\\/')}</script>`).join('\n')
+    : '';
   const totalGames = st.games.filter((g) => g.status === 1).length;
 
   const sideCats = cats
@@ -495,7 +504,20 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(t)}</title>
-<meta name="description" content="${e(getSet(st, 'meta_description'))}">
+<meta name="description" content="${e(metaDesc)}">
+${metaKw ? `<meta name="keywords" content="${e(metaKw)}">` : ''}
+<meta name="robots" content="${robotsMeta}">
+<link rel="canonical" href="${e(canonicalUrl)}">
+<meta property="og:type" content="${e(ogType)}">
+<meta property="og:site_name" content="${e(site)}">
+<meta property="og:title" content="${e(t)}">
+<meta property="og:description" content="${e(metaDesc)}">
+<meta property="og:url" content="${e(canonicalUrl)}">
+<meta property="og:image" content="${e(ogImg)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${e(t)}">
+<meta name="twitter:description" content="${e(metaDesc)}">
+<meta name="twitter:image" content="${e(ogImg)}">
 <link rel="icon" href="${e(assetUrl(fav))}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -503,6 +525,7 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
 ${toggleScript}
 <style>:root{--accent:${e(accent)};--accent2:${e(accent2)}}</style>
 <link rel="stylesheet" href="/assets/css/style.css?v=${APP_VERSION}">
+${ldScripts}
 ${headExtra}
 </head>
 <body class="eg-body">
@@ -667,7 +690,34 @@ ${catSections}
 ${postsHtml}
 ${renderAd(st, 'home_bottom', false)}
 <section class="about-box prose">${fillTokens(getSet(st, 'home_about'), st, baseUrl)}</section>`;
-  return renderLayout(st, body, '', '', baseUrl, false);
+  const site = getSet(st, 'site_name', 'Gamevoo Online');
+  const homeSeo = {
+    canonical: baseUrl,
+    description: `Play ${pubGames.length.toLocaleString()}+ free online HTML5 games instantly on ${site} (gamevoo.online). Action, Racing, Puzzle, Shooting, Arcade & Multiplayer games—no downloads required!`,
+    image: featured[0] ? assetUrl(featured[0].thumb) : baseUrl.replace(/\/$/, '') + '/assets/img/post-1.jpg',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: site,
+        alternateName: ['Gamevoo', 'Gamevoo Online', 'gamevoo.online'],
+        url: baseUrl,
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${baseUrl}search?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: site,
+        url: baseUrl,
+        logo: baseUrl.replace(/\/$/, '') + '/assets/img/favicon.svg',
+      },
+    ],
+  };
+  return renderLayout(st, body, `${site} — Play ${pubGames.length.toLocaleString()}+ Free Online HTML5 Games`, '', baseUrl, false, homeSeo);
 }
 
 function signToken(ts) {
@@ -1454,7 +1504,10 @@ module.exports = async (req, res) => {
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
     const hasMore = pageNum * perPage < pubGames.length ? '1' : '0';
     const body = `<h1 class="page-title">All Games</h1><p class="muted lead">Browse all ${pubGames.length.toLocaleString()} free online games, scroll down to load more.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=new" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g)).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
-    return send(res, renderLayout(st, body, `All Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl));
+    return send(res, renderLayout(st, body, `All ${pubGames.length.toLocaleString()} Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl, false, {
+      canonical: `${baseUrl}games`,
+      description: `Browse and play ${pubGames.length.toLocaleString()}+ free HTML5 browser games on ${getSet(st, 'site_name')}.`,
+    }));
   }
 
   if (seg[0] === 'popular' && seg.length === 1) {
@@ -1464,7 +1517,10 @@ module.exports = async (req, res) => {
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
     const hasMore = pageNum * perPage < pubGames.length ? '1' : '0';
     const body = `<h1 class="page-title">&#128293; Hot &amp; Most Played Games</h1><p class="muted lead">The most played HTML5 games on ${e(getSet(st, 'site_name'))}.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=popular" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g, i) => gameCard(g, i % 2 === 0 ? 'Hot' : 'Top rated')).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
-    return send(res, renderLayout(st, body, `Hot Games | ${getSet(st, 'site_name')}`, '', baseUrl));
+    return send(res, renderLayout(st, body, `Hot & Trending Games | ${getSet(st, 'site_name')}`, '', baseUrl, false, {
+      canonical: `${baseUrl}popular`,
+      description: `Play the hottest and most popular free online games on ${getSet(st, 'site_name')}.`,
+    }));
   }
 
   if (seg[0] === 'new' && seg.length === 1) {
@@ -1474,7 +1530,10 @@ module.exports = async (req, res) => {
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
     const hasMore = pageNum * perPage < pubGames.length ? '1' : '0';
     const body = `<h1 class="page-title">&#10024; New Games</h1><p class="muted lead">Freshly added browser games ready to play instantly.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=id" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g, 'New')).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
-    return send(res, renderLayout(st, body, `New Games | ${getSet(st, 'site_name')}`, '', baseUrl));
+    return send(res, renderLayout(st, body, `New Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl, false, {
+      canonical: `${baseUrl}new`,
+      description: `Discover newly added free HTML5 browser games on ${getSet(st, 'site_name')}.`,
+    }));
   }
 
   if (seg[0] === 'category' && seg.length === 2) {
@@ -1486,7 +1545,11 @@ module.exports = async (req, res) => {
       const chunk = cgames.slice((pageNum - 1) * perPage, pageNum * perPage);
       const hasMore = pageNum * perPage < cgames.length ? '1' : '0';
       const body = `<h1 class="page-title">${e(c.name)} Games</h1><p class="muted lead">${cgames.length.toLocaleString()} games in this category, all playable instantly in your browser.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?cat=${e(c.slug)}" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g)).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
-      return send(res, renderLayout(st, body, `Free ${c.name} Games Online | ${getSet(st, 'site_name')}`, '', baseUrl));
+      return send(res, renderLayout(st, body, `Free ${c.name} Games Online (${cgames.length.toLocaleString()}) | ${getSet(st, 'site_name')}`, '', baseUrl, false, {
+        canonical: `${baseUrl}category/${c.slug}`,
+        description: `Play ${cgames.length.toLocaleString()} free ${c.name} games online instantly in your browser on ${getSet(st, 'site_name')}.`,
+        image: cgames[0] ? assetUrl(cgames[0].thumb) : '',
+      }));
     }
   }
 
@@ -1542,7 +1605,36 @@ module.exports = async (req, res) => {
   </aside>
 </div>
 ${renderAd(st, 'game_related', true)}`;
-      return send(res, renderLayout(st, body, `${g.title} - Play Free Online | ${getSet(st, 'site_name')}`, '', baseUrl, true));
+      const gameUrl = `${baseUrl}game/${g.slug}`;
+      return send(res, renderLayout(st, body, `${g.title} - Play Free Online | ${getSet(st, 'site_name')}`, '', baseUrl, true, {
+        canonical: gameUrl,
+        description: excerpt(g.description, 160) || `Play ${g.title} online for free in your browser on ${getSet(st, 'site_name')}.`,
+        image: assetUrl(g.thumb),
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'VideoGame',
+            name: g.title,
+            description: excerpt(g.description, 300),
+            image: assetUrl(g.thumb),
+            url: gameUrl,
+            genre: cat.name,
+            gamePlatform: 'Web Browser',
+            applicationCategory: 'Game',
+            operatingSystem: 'Any',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
+              { '@type': 'ListItem', position: 2, name: cat.name, item: `${baseUrl}category/${cat.slug}` },
+              { '@type': 'ListItem', position: 3, name: g.title, item: gameUrl },
+            ],
+          },
+        ],
+      }));
     }
   }
 
@@ -1550,7 +1642,7 @@ ${renderAd(st, 'game_related', true)}`;
     const qStr = String(qs.q || '').trim().slice(0, 60);
     const matches = qStr ? st.games.filter((g) => g.status === 1 && g.title.toLowerCase().includes(qStr.toLowerCase())).sort((a, b) => b.plays - a.plays) : [];
     const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Search</span></nav><h1 class="page-title">${qStr ? `Search results for "${e(qStr)}"` : 'Search games'}</h1><p class="muted lead">${qStr ? `${matches.length} game(s) found.` : 'Type a game name in the search box above.'}</p>${matches.length ? gameGrid(matches.slice(0, 48)) : '<div class="empty">No games found.</div>'}`;
-    return send(res, renderLayout(st, body, `Search | ${getSet(st, 'site_name')}`, qStr, baseUrl));
+    return send(res, renderLayout(st, body, `Search | ${getSet(st, 'site_name')}`, qStr, baseUrl, false, { canonical: `${baseUrl}search`, noindex: true }));
   }
 
   if (seg[0] === 'blog' && seg.length === 1) {
@@ -1592,13 +1684,24 @@ ${renderAd(st, 'game_related', true)}`;
     }
   }
 
+  if (clean === 'robots.txt') {
+    const txt = `User-agent: *\nAllow: /\nDisallow: /adminpannel/\nDisallow: /install/\nDisallow: /search\nDisallow: /adframe\nDisallow: /api/\n\nSitemap: ${baseUrl}sitemap.xml\n`;
+    return send(res, txt, 200, 'text/plain; charset=utf-8');
+  }
+
   if (clean === 'sitemap.xml') {
-    const urls = [baseUrl, `${baseUrl}games`, `${baseUrl}blog`];
-    st.categories.forEach((c) => urls.push(`${baseUrl}category/${c.slug}`));
-    st.games.filter((g) => g.status === 1).forEach((g) => urls.push(`${baseUrl}game/${g.slug}`));
-    st.posts.filter((p) => p.status === 1).forEach((p) => urls.push(`${baseUrl}blog/${p.slug}`));
-    st.pages.forEach((p) => urls.push(`${baseUrl}${p.slug}`));
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${e(u)}</loc></url>`).join('')}</urlset>`;
+    const urls = [
+      { loc: baseUrl, p: '1.0', f: 'daily' },
+      { loc: `${baseUrl}games`, p: '0.9', f: 'daily' },
+      { loc: `${baseUrl}popular`, p: '0.9', f: 'daily' },
+      { loc: `${baseUrl}new`, p: '0.9', f: 'daily' },
+      { loc: `${baseUrl}blog`, p: '0.8', f: 'weekly' },
+    ];
+    st.categories.forEach((c) => urls.push({ loc: `${baseUrl}category/${c.slug}`, p: '0.8', f: 'daily' }));
+    st.posts.filter((p) => p.status === 1).forEach((p) => urls.push({ loc: `${baseUrl}blog/${p.slug}`, p: '0.7', f: 'monthly' }));
+    st.pages.forEach((p) => urls.push({ loc: `${baseUrl}${p.slug}`, p: '0.5', f: 'monthly' }));
+    st.games.filter((g) => g.status === 1).forEach((g) => urls.push({ loc: `${baseUrl}game/${g.slug}`, p: '0.7', f: 'weekly' }));
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${e(u.loc)}</loc><changefreq>${u.f}</changefreq><priority>${u.p}</priority></url>`).join('')}</urlset>`;
     return send(res, xml, 200, 'application/xml; charset=utf-8');
   }
 

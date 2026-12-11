@@ -3,3 +3,7 @@ Allow: /
 Disallow: /adminpannel/
 Disallow: /install/
 Disallow: /search
+Disallow: /adframe
+Disallow: /api/
+
+Sitemap: https://www.gamevoo.online/sitemap.xml

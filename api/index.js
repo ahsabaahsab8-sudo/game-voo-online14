@@ -4,9 +4,9 @@ const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
-const TMP_STATE = '/tmp/gamevoo_state_v3.json';
+const TMP_STATE = '/tmp/gamevoo_state_v4.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -152,14 +152,19 @@ function buildInitialState() {
     adsterra_smartlink_2: process.env.ADSTERRA_SMARTLINK_2 || '',
     adsterra_smartlink_3: process.env.ADSTERRA_SMARTLINK_3 || '',
     adsterra_smartlink_interval: process.env.ADSTERRA_SMARTLINK_INTERVAL || '30',
-    adsterra_default_wide: process.env.ADSTERRA_DEFAULT_WIDE || AD_728,
-    adsterra_default_side: process.env.ADSTERRA_DEFAULT_SIDE || AD_300,
+    adsterra_default_wide: process.env.ADSTERRA_DEFAULT_WIDE || AD_468,
+    adsterra_default_side: process.env.ADSTERRA_DEFAULT_SIDE || AD_160_300,
     adsterra_sticky_bottom: process.env.ADSTERRA_STICKY_BOTTOM || AD_320,
-    adsterra_home: AD_NAT,
+    adsterra_home: AD_468,
+    adsterra_home_mid: AD_320,
     adsterra_home_cat: AD_468,
-    adsterra_home_cat_2: AD_468,
-    adsterra_home_cat_4: AD_468,
-    adsterra_home_bottom: AD_300,
+    adsterra_home_cat_1: AD_468,
+    adsterra_home_cat_2: AD_320,
+    adsterra_home_cat_3: AD_468,
+    adsterra_home_cat_4: AD_320,
+    adsterra_home_bottom: `<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;align-items:center"><div>${AD_300}</div><div>${AD_728}</div></div>`,
+    adsterra_rail_top: AD_160_600,
+    adsterra_rail_bottom: AD_160_300,
     adsterra_game_below: AD_NAT,
     adsterra_game_related: AD_468,
     adsterra_game_side: AD_300,
@@ -477,9 +482,8 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
 
   const rightRailAds = !isGame
     ? `<aside class="eg-right-ads" aria-label="Sponsored">` +
-      renderAd(st, 'game_side', false) +
-      renderAd(st, 'game_side_bottom', false) +
-      renderAd(st, 'home_bottom', false) +
+      renderAd(st, 'rail_top', false) +
+      renderAd(st, 'rail_bottom', false) +
       `</aside>`
     : '';
 
@@ -694,9 +698,8 @@ function renderGate(st, err = '') {
   const errHtml = err ? `<div class="flash err">${e(err)}</div>` : '';
   const rightRailAds = !isGame
     ? `<aside class="eg-right-ads" aria-label="Sponsored">` +
-      renderAd(st, 'game_side', false) +
-      renderAd(st, 'game_side_bottom', false) +
-      renderAd(st, 'home_bottom', false) +
+      renderAd(st, 'rail_top', false) +
+      renderAd(st, 'rail_bottom', false) +
       `</aside>`
     : '';
 
@@ -1072,9 +1075,8 @@ ${pagination(pg, pages, '/adminpannel/?p=games')}`;
 
   const rightRailAds = !isGame
     ? `<aside class="eg-right-ads" aria-label="Sponsored">` +
-      renderAd(st, 'game_side', false) +
-      renderAd(st, 'game_side_bottom', false) +
-      renderAd(st, 'home_bottom', false) +
+      renderAd(st, 'rail_top', false) +
+      renderAd(st, 'rail_bottom', false) +
       `</aside>`
     : '';
 

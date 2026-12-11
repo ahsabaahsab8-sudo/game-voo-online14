@@ -102,8 +102,8 @@ img {
 
 .eg-with-rail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 14px;
   align-items: start;
 }
 .eg-right-ads {
@@ -111,7 +111,7 @@ img {
   top: calc(var(--header-h) + 14px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 @media (max-width: 1180px) {
   .eg-with-rail {
@@ -1281,9 +1281,9 @@ body.sidebar-collapsed .eg-shell {
 
 /* Adsterra Containers (Preserved) */
 .gv-spot {
-  margin: 16px auto;
+  margin: 10px auto;
   text-align: center;
-  min-height: 24px;
+  min-height: 16px;
   overflow-x: auto;
 }
 .gv-spot-lbl {

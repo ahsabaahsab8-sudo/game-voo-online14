@@ -4,9 +4,9 @@ const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
-const TMP_STATE = '/tmp/gamevoo_state_v2.json';
+const TMP_STATE = '/tmp/gamevoo_state_v3.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -251,8 +251,8 @@ function buildInitialState() {
 
   let headTxt = '';
   let adsTxt = '';
-  try { headTxt = fs.readFileSync(path.join(ROOT, 'head.txt'), 'utf8'); } catch (_) {}
-  try { adsTxt = fs.readFileSync(path.join(ROOT, 'ads.txt'), 'utf8'); } catch (_) {}
+  try { headTxt = fs.readFileSync(path.join(ROOT, 'head.txt'), 'utf8'); } catch (_) { }
+  try { adsTxt = fs.readFileSync(path.join(ROOT, 'ads.txt'), 'utf8'); } catch (_) { }
 
   return {
     settings,
@@ -282,7 +282,7 @@ function getState() {
       MEM_STATE = JSON.parse(fs.readFileSync(TMP_STATE, 'utf8'));
       return MEM_STATE;
     }
-  } catch (_) {}
+  } catch (_) { }
   MEM_STATE = buildInitialState();
   saveState(MEM_STATE);
   return MEM_STATE;
@@ -292,7 +292,7 @@ function saveState(st) {
   MEM_STATE = st;
   try {
     fs.writeFileSync(TMP_STATE, JSON.stringify(st));
-  } catch (_) {}
+  } catch (_) { }
 }
 
 function getSet(st, k, d = '') {
@@ -335,7 +335,7 @@ function catIcon(name) {
     Action: '⚔️', Puzzles: '🧩', Adventure: '🗺️', Sports: '🏅', Hypercasual: '🎯',
     Shooting: '🔫', Racing: '🏎️', Girls: '👑', Fighting: '🥊', Cooking: '🍳',
     Soccer: '⚽', Clicker: '👆', Boys: '🚀', Arcade: '🕹️', Multiplayer: '👥',
-    '.IO': '🌐', '2 Player': '🎮', '3D': '🧊', Bejeweled: '💎',
+    Strategy: '♟️', '.IO': '🌐', '2 Player': '🎮', '3D': '🧊', Bejeweled: '💎',
   };
   return map[name] || '🎮';
 }
@@ -741,17 +741,17 @@ function renderAdmin(st, sub, qs, baseUrl, flashMsg = null) {
     const moveOpts = st.categories.map((c) => `<option value="${c.id}">${e(c.name)}</option>`).join('');
     const rowsHtml = items.length
       ? items
-          .map(
-            (g) =>
-              `<tr><td><input type="checkbox" name="ids[]" value="${g.id}"></td>` +
-              `<td width="56"><img class="th" loading="lazy" src="${e(assetUrl(g.thumb))}" alt=""></td>` +
-              `<td><a href="/adminpannel/?p=game_edit&id=${g.id}"><b>${e(g.title)}</b></a>${g.featured ? ' <span class="badge b-star">★ featured</span>' : ''}</td>` +
-              `<td>${e((catMap[g.category_id] || {}).name || 'Arcade')}</td><td>${g.plays.toLocaleString()}</td>` +
-              `<td><span class="badge ${g.status ? 'b-ok' : 'b-off'}">${g.status ? 'Published' : 'Hidden'}</span></td>` +
-              `<td class="muted small">${e(fmtDate(g.created_at))}</td>` +
-              `<td class="r"><a href="/adminpannel/?p=game_edit&id=${g.id}">Edit</a> · <a href="/game/${e(g.slug)}" target="_blank">View</a></td></tr>`
-          )
-          .join('')
+        .map(
+          (g) =>
+            `<tr><td><input type="checkbox" name="ids[]" value="${g.id}"></td>` +
+            `<td width="56"><img class="th" loading="lazy" src="${e(assetUrl(g.thumb))}" alt=""></td>` +
+            `<td><a href="/adminpannel/?p=game_edit&id=${g.id}"><b>${e(g.title)}</b></a>${g.featured ? ' <span class="badge b-star">★ featured</span>' : ''}</td>` +
+            `<td>${e((catMap[g.category_id] || {}).name || 'Arcade')}</td><td>${g.plays.toLocaleString()}</td>` +
+            `<td><span class="badge ${g.status ? 'b-ok' : 'b-off'}">${g.status ? 'Published' : 'Hidden'}</span></td>` +
+            `<td class="muted small">${e(fmtDate(g.created_at))}</td>` +
+            `<td class="r"><a href="/adminpannel/?p=game_edit&id=${g.id}">Edit</a> · <a href="/game/${e(g.slug)}" target="_blank">View</a></td></tr>`
+        )
+        .join('')
       : '<tr><td colspan="8" class="muted">No games found.</td></tr>';
     body = `
 <div class="bar-row"><form class="filters" method="get"><input type="hidden" name="p" value="games">
@@ -875,12 +875,12 @@ ${pagination(pg, pages, '/adminpannel/?p=games')}`;
   } else if (sub === 'messages') {
     body = st.messages.length
       ? st.messages
-          .map(
-            (m) =>
-              `<div class="panel msg ${m.is_read ? '' : 'unread'}"><div class="bar-row"><div><b>${e(m.name)}</b> &lt;<a href="mailto:${e(m.email)}">${e(m.email)}</a>&gt; <small class="muted">${e(fmtDate(m.created_at))}</small></div>` +
-              `<form method="post" action="/adminpannel/?p=messages"><input type="hidden" name="id" value="${m.id}">${m.is_read ? '' : '<button class="btn btn-sm" name="act" value="read">Mark read</button> '}<button class="btn btn-sm btn-danger" name="act" value="delete">Delete</button></form></div><p>${e(m.message)}</p></div>`
-          )
-          .join('')
+        .map(
+          (m) =>
+            `<div class="panel msg ${m.is_read ? '' : 'unread'}"><div class="bar-row"><div><b>${e(m.name)}</b> &lt;<a href="mailto:${e(m.email)}">${e(m.email)}</a>&gt; <small class="muted">${e(fmtDate(m.created_at))}</small></div>` +
+            `<form method="post" action="/adminpannel/?p=messages"><input type="hidden" name="id" value="${m.id}">${m.is_read ? '' : '<button class="btn btn-sm" name="act" value="read">Mark read</button> '}<button class="btn btn-sm btn-danger" name="act" value="delete">Delete</button></form></div><p>${e(m.message)}</p></div>`
+        )
+        .join('')
       : '<p class="muted">No messages yet. Messages sent from the <a href="/contact-us" target="_blank">Contact Us</a> page appear here.</p>';
   } else if (sub === 'code') {
     const slots = [
@@ -1432,19 +1432,18 @@ module.exports = async (req, res) => {
     if (g) {
       g.plays = (g.plays || 0) + 1;
       const cat = st.categories.find((c) => c.id === g.category_id) || { name: 'Arcade', slug: 'arcade' };
-      const related = st.games.filter((x) => x.status === 1 && x.category_id === g.category_id && x.id !== g.id).slice(0, 12);
-      if (related.length < 12) {
+      const related = st.games.filter((x) => x.status === 1 && x.category_id === g.category_id && x.id !== g.id).slice(0, 26);
+      if (related.length < 26) {
         const seen = new Set([g.id, ...related.map((r) => r.id)]);
-        related.push(...st.games.filter((x) => x.status === 1 && !seen.has(x.id)).slice(0, 12 - related.length));
+        related.push(...st.games.filter((x) => x.status === 1 && !seen.has(x.id)).slice(0, 26 - related.length));
       }
       const paras = String(g.description || '').trim().split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p>${e(p.trim())}</p>`).join('');
       const bgImg = assetUrl(g.banner || g.thumb);
+      const sideGames = related.slice(0, 14).map((r, i) => gameCard(r, i < 6 ? (i % 2 === 0 ? 'Hot' : 'Top rated') : 'New')).join('');
+      const bottomGames = gameGrid(related.slice(14, 26), 'grid-sm', (_, i) => (i % 3 === 0 ? 'Hot' : i % 3 === 1 ? 'Top rated' : ''));
       const body = `
-<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a> &rsaquo; <span>${e(g.title)}</span></nav>
-<div class="game-layout">
+<div class="game-layout eg-player-layout">
   <div class="game-main">
-    <h1 class="page-title">${e(g.title)}</h1>
-    ${renderAd(st, 'game_top', true)}
     <div class="player" id="player" data-src="${e(frameSrc(g, st))}">
       <div class="cover" style="background-image:url('${e(bgImg)}')">
         <div class="cover-in">
@@ -1455,28 +1454,31 @@ module.exports = async (req, res) => {
       </div>
     </div>
     <div class="player-bar" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}">
-      <span class="muted">&#127918; ${e(fmtNum(g.plays))} plays &middot; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a></span>
+      <div class="player-title-wrap">
+        <h1 class="player-title">${e(g.title)}</h1>
+        <span class="muted small">&middot; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a> &middot; &#127918; ${e(fmtNum(g.plays))} plays</span>
+      </div>
       <span class="player-actions">
         <button type="button" class="btn-sm" id="likeGame" title="Like">&#128077; <span id="likeCount">0</span></button>
         <button type="button" class="btn-sm" id="dislikeGame" title="Dislike">&#128078;</button>
         <button type="button" class="btn-sm" id="addFavoritesGame" title="Add to Favorites">&#10084; Favorite</button>
-        <button type="button" class="btn-sm" id="expandBtn" title="Theater Mode">&#8690; Theater</button>
-        <button type="button" class="btn-sm" id="reloadBtn">&#8635; Reload</button>
-        <button type="button" class="btn-sm" id="fsBtn">&#9974; Fullscreen</button>
+        <button type="button" class="btn-sm" id="expandBtn" title="Theater Mode">&#8690;</button>
+        <button type="button" class="btn-sm" id="reloadBtn" title="Reload">&#8635;</button>
+        <button type="button" class="btn-sm" id="fsBtn" title="Fullscreen">&#9974;</button>
       </span>
     </div>
+    ${renderAd(st, 'game_top', true)}
+    ${bottomGames}
     ${renderAd(st, 'game_below', true)}
     <section class="prose box"><h2>About ${e(g.title)}</h2>${paras}</section>
   </div>
   <aside class="game-side">
+    <div class="grid grid-side">${sideGames}</div>
     ${renderAd(st, 'game_side', true)}
-    <h3>More games you may like</h3>
-    <div class="grid grid-side">${related.slice(0, 6).map(gameCard).join('')}</div>
     ${renderAd(st, 'game_side_bottom', true)}
   </aside>
 </div>
-${renderAd(st, 'game_related', true)}
-<section><div class="sec-head"><h2>Related games</h2></div>${gameGrid(related.slice(6), 'grid-sm')}</section>`;
+${renderAd(st, 'game_related', true)}`;
       return send(res, renderLayout(st, body, `${g.title} - Play Free Online | ${getSet(st, 'site_name')}`, '', baseUrl, true));
     }
   }

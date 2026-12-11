@@ -858,11 +858,29 @@ body.sidebar-collapsed .eg-shell {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: var(--bg3);
+  background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: 0 0 var(--r) var(--r);
   padding: 10px 14px;
-  margin-top: 10px;
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+.player-title-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.player-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.eg-player-layout .player {
+  border-radius: var(--r) var(--r) 0 0;
+  border-bottom: 0;
 }
 .player-actions {
   display: flex;

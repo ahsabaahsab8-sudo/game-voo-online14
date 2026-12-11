@@ -340,16 +340,20 @@ function catIcon(name) {
   return map[name] || '🎮';
 }
 
-function gameCard(g) {
+function gameCard(g, badge = '') {
+  const bStr = typeof badge === 'string' ? badge : '';
+  const bHtml = bStr
+    ? `<span class="eg-badge eg-badge-${bStr === 'Top rated' ? 'top' : bStr.toLowerCase()}">${e(bStr)}</span>`
+    : '';
   return (
     `<a class="card" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}">` +
-    `<span class="card-img"><img loading="lazy" decoding="async" width="512" height="384" src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}"><span class="card-play">&#9654;</span></span>` +
-    `<span class="card-title">${e(g.title)}</span></a>`
+    `<span class="card-img"><img loading="lazy" decoding="async" width="512" height="288" src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}">${bHtml}<span class="card-shade"></span><span class="card-title">${e(g.title)}</span><span class="card-play">&#9654;</span></span>` +
+    `</a>`
   );
 }
 
-function gameGrid(games, cls = '') {
-  return `<div class="grid ${cls}">${games.map(gameCard).join('')}</div>`;
+function gameGrid(games, cls = '', badge = '') {
+  return `<div class="grid ${cls}">${games.map((g, i) => gameCard(g, typeof badge === 'function' ? badge(g, i) : badge)).join('')}</div>`;
 }
 
 function pagination(page, pages, base) {
@@ -499,6 +503,7 @@ ${headExtra}
       <button type="submit" aria-label="Search">&#128269;</button>
     </form>
     <div class="bar-right">
+      <button class="icon-btn" id="randomGameBtn" type="button" aria-label="Random Game" title="Play a Random Game">&#127922;</button>
       <button class="icon-btn fav-btn" id="button-favorites" type="button" aria-label="Favorites and Recently Played" title="Favorites &amp; Recent">
         <span>&#10084;</span><span class="fav-badge" id="favCountBadge" hidden>0</span>
       </button>
@@ -510,20 +515,21 @@ ${headExtra}
   <div class="eg-sidebar-inner">
     <div class="side-group">
       <a class="side-link" href="/"><span class="side-ico">&#127968;</span><span class="side-lbl">Home</span></a>
-      <a class="side-link" href="/popular"><span class="side-ico">&#128293;</span><span class="side-lbl">Hot Games</span></a>
-      <a class="side-link" href="/new"><span class="side-ico">&#10024;</span><span class="side-lbl">New Games</span></a>
-      <a class="side-link" href="/games"><span class="side-ico">&#127918;</span><span class="side-lbl">All Games</span><span class="side-cnt">${totalGames}</span></a>
-      <button class="side-link side-btn" type="button" id="sideRecentBtn"><span class="side-ico">&#128337;</span><span class="side-lbl">Recently Played</span></button>
+      <button class="side-link side-btn" type="button" id="sideRecentBtn"><span class="side-ico">&#128337;</span><span class="side-lbl">Recently played</span></button>
+      <a class="side-link" href="/new"><span class="side-ico">&#10024;</span><span class="side-lbl">New</span></a>
+      <a class="side-link" href="/popular"><span class="side-ico">&#128293;</span><span class="side-lbl">Hot</span></a>
+      <a class="side-link" href="/games"><span class="side-ico">&#128200;</span><span class="side-lbl">Trending</span><span class="side-cnt">${totalGames}</span></a>
     </div>
     <div class="side-sep"></div>
-    <div class="side-heading">Categories</div>
     <div class="side-group side-cats">
       ${sideCats}
     </div>
     <div class="side-sep"></div>
-    <div class="side-group">
-      <a class="side-link" href="/blog"><span class="side-ico">&#128214;</span><span class="side-lbl">Blog &amp; Guides</span></a>
-      <a class="side-link" href="/contact-us"><span class="side-ico">&#9993;</span><span class="side-lbl">Contact</span></a>
+    <div class="side-group side-bottom">
+      <a class="side-contact-btn" href="/contact-us"><span>&#9993;</span><span class="side-lbl">Contact us</span></a>
+      <a class="side-mini-link" href="/blog"><span class="side-lbl">Blog &amp; Guides</span></a>
+      <a class="side-mini-link" href="/privacy-policy"><span class="side-lbl">Privacy policy</span></a>
+      <div class="side-copy side-lbl">&copy; ${new Date().getFullYear()} ${e(site)}</div>
     </div>
   </div>
 </aside>
@@ -569,33 +575,29 @@ function renderHome(st, baseUrl) {
   const pubGames = st.games
     .filter((g) => g.status === 1)
     .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
-  let featured = pubGames.filter((g) => g.featured === 1).slice(0, 5);
-  if (featured.length < 5) featured = pubGames.slice(0, 5);
+  let featured = pubGames.filter((g) => g.featured === 1).slice(0, 8);
+  if (featured.length < 8) featured = pubGames.slice(0, 8);
   const fids = new Set(featured.map((g) => g.id));
-  const latestShow = pubGames.filter((g) => !fids.has(g.id)).slice(0, Math.min(24, perPage));
+  const latestShow = pubGames.filter((g) => !fids.has(g.id)).slice(0, Math.min(18, perPage));
   const popular = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 12);
   const cats = navCategories(st);
   const byCount = [...cats].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
 
   const heroCards = featured
+    .slice(0, 7)
     .map((g, i) => {
-      const big = i === 0 ? ' big' : '';
+      const big = i === 0 || i === 5 ? ' big' : '';
       const fp = i === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
-      const badge = i === 0 ? '<small>&#9733; Featured</small>' : '';
-      const playNow = i === 0 ? '<em>Play now &rarr;</em>' : '';
-      return `<a class="hero-card${big}" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" ${fp}><span class="hero-shade"></span><span class="hero-info">${badge}<b>${e(g.title)}</b>${playNow}</span></a>`;
+      const badge = i === 0 ? '' : i % 2 === 1 ? '<span class="eg-badge eg-badge-top">Top rated</span>' : '<span class="eg-badge eg-badge-hot">Hot</span>';
+      return `<a class="hero-card${big}" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" ${fp}>${badge}<span class="hero-shade"></span><span class="hero-info"><b>${e(g.title)}</b></span></a>`;
     })
-    .join('');
-
-  const chips = cats
-    .map((c) => `<a href="/category/${e(c.slug)}"><span>${catIcon(c.name)}</span> ${e(c.name)} <small>${c.n}</small></a>`)
     .join('');
 
   const catSections = byCount
     .map((c, ci) => {
-      const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 6);
+      const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 7);
       const adHtml = ci < 4 ? renderAd(st, `home_cat_${ci + 1}`, false) : '';
-      return `<section><div class="sec-head"><h2>${catIcon(c.name)} ${e(c.name)} Games <span class="sec-cnt">${c.n}</span></h2><a href="/category/${e(c.slug)}">View all ${c.n} &rarr;</a></div>${gameGrid(gs, 'grid-sm')}</section>${adHtml}`;
+      return `<section><div class="sec-head"><h2>${e(c.name)} Games <span class="sec-cnt">${c.n}</span></h2><a href="/category/${e(c.slug)}">View more</a></div>${gameGrid(gs, 'grid-row')}</section>${adHtml}`;
     })
     .join('');
 
@@ -611,21 +613,31 @@ function renderHome(st, baseUrl) {
           `<span class="pc-body"><small>${e(fmtDate(p.created_at))}</small><b>${e(p.title)}</b><span>${e(excerpt(p.excerpt || p.content, 110))}</span></span></a>`
       )
       .join('');
-    postsHtml = `<section><div class="sec-head"><h2>&#128214; From the Blog</h2><a href="/blog">All articles &rarr;</a></div><div class="posts">${cards}</div></section>`;
+    postsHtml = `<section><div class="sec-head"><h2>&#128214; From the Blog</h2><a href="/blog">View more</a></div><div class="posts">${cards}</div></section>`;
   }
 
+  const recentSeed = popular.slice(0, 3).map((g) => `<a class="recent-mini" href="/game/${e(g.slug)}" title="${e(g.title)}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" loading="lazy"></a>`).join('');
+
   const body = `
-<section class="hero">${heroCards}</section>
-<div class="chips" aria-label="Categories">${chips}</div>
+<div class="recent-bar" id="recentTopBar">
+  <button type="button" class="recent-pill" id="recentBarBtn">Recently played &#8250;</button>
+  <div class="recent-thumbs" id="recentTopThumbs">${recentSeed}</div>
+</div>
+<div class="sec-head sec-top"><h2>Top Games on ${e(getSet(st, 'site_name', 'Gamevoo Online'))}</h2><a href="/games">Browse all ${pubGames.length.toLocaleString()} games</a></div>
+<section class="hero eg-mosaic">${heroCards}</section>
 ${renderAd(st, 'home', false)}
 <section>
-  <div class="sec-head"><h2>&#128293; Hot &amp; Most Played</h2><a href="/popular">View all &rarr;</a></div>
-  ${gameGrid(popular, 'grid-sm')}
+  <div class="sec-head"><h2>Trending Now</h2><a href="/popular">View more</a></div>
+  ${gameGrid(popular.slice(0, 7), 'grid-row', (_, i) => (i % 2 === 0 ? 'Hot' : 'Top rated'))}
+</section>
+<section>
+  <div class="sec-head"><h2>Featured Games</h2><a href="/games">View more</a></div>
+  ${gameGrid(featured, 'grid-row', 'Hot')}
 </section>
 ${renderAd(st, 'home_mid', false)}
 <section>
-  <div class="sec-head"><h2>&#10024; New Games <span class="sec-cnt">${pubGames.length.toLocaleString()}</span></h2><a href="/games">Browse all ${pubGames.length.toLocaleString()} games &rarr;</a></div>
-  ${gameGrid(latestShow)}
+  <div class="sec-head"><h2>New games <span class="sec-cnt">${pubGames.length.toLocaleString()}</span></h2><a href="/new">View more</a></div>
+  ${gameGrid(latestShow.slice(0, 14), 'grid-row', 'New')}
 </section>
 ${renderAd(st, 'home_cat', false)}
 ${catSections}

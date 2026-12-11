@@ -82,6 +82,9 @@
 
   var favBtn = d.getElementById('button-favorites');
   var sideRecentBtn = d.getElementById('sideRecentBtn');
+  var recentBarBtn = d.getElementById('recentBarBtn');
+  var randomBtn = d.getElementById('randomGameBtn');
+  var recentTopThumbs = d.getElementById('recentTopThumbs');
   var favDrawer = d.getElementById('panel-favorites');
   var favBackdrop = d.getElementById('favBackdrop');
   var closeFav = d.getElementById('closeFavorites');
@@ -140,6 +143,29 @@
 
   if (favBtn) favBtn.addEventListener('click', function () { openDrawer('fav'); });
   if (sideRecentBtn) sideRecentBtn.addEventListener('click', function () { openDrawer('recent'); });
+  if (recentBarBtn) recentBarBtn.addEventListener('click', function () { openDrawer('recent'); });
+  if (randomBtn) {
+    randomBtn.addEventListener('click', function () {
+      var cards = d.querySelectorAll('a.card[href^="/game/"], a.hero-card[href^="/game/"]');
+      if (cards.length) {
+        var pick = cards[Math.floor(Math.random() * cards.length)];
+        window.location.href = pick.getAttribute('href');
+      } else {
+        window.location.href = '/games';
+      }
+    });
+  }
+  if (recentTopThumbs) {
+    var recList = readList('gv_recent');
+    if (recList.length) {
+      recentTopThumbs.innerHTML = recList.slice(0, 6).map(function (g) {
+        var slug = String(g.slug || '').replace(/"/g, '&quot;');
+        var title = String(g.title || '').replace(/"/g, '&quot;');
+        var thumb = String(g.thumb || '').replace(/"/g, '&quot;');
+        return '<a class="recent-mini" href="/game/' + slug + '" title="' + title + '"><img src="' + thumb + '" alt="" loading="lazy"></a>';
+      }).join('');
+    }
+  }
   if (closeFav) closeFav.addEventListener('click', closeDrawer);
   if (favBackdrop) favBackdrop.addEventListener('click', closeDrawer);
   if (favDrawer) {

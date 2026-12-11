@@ -337,6 +337,40 @@ img {
   background: var(--pill);
   color: var(--muted);
 }
+.side-bottom {
+  padding: 4px 4px 12px;
+  gap: 8px;
+}
+.side-contact-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--brand-100);
+  color: #fff !important;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(104, 66, 255, .35);
+}
+.side-contact-btn:hover {
+  background: var(--brand-80);
+}
+.side-mini-link {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 2px 10px;
+}
+.side-mini-link:hover {
+  color: var(--text);
+}
+.side-copy {
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: .7;
+  padding: 4px 10px 0;
+}
 
 /* Main Shell Offset */
 .eg-shell {
@@ -385,17 +419,65 @@ body.sidebar-collapsed .eg-shell {
   padding-bottom: 36px;
 }
 
-/* Hero Featured Grid */
+/* Top Recently Played Strip */
+.recent-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.recent-bar::-webkit-scrollbar {
+  display: none;
+}
+.recent-pill {
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: var(--text);
+  font: 800 13px/1.2 "Nunito", sans-serif;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.recent-pill:hover {
+  border-color: var(--brand-80);
+}
+.recent-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recent-mini {
+  width: 68px;
+  height: 42px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  flex-shrink: 0;
+}
+.recent-mini:hover {
+  border-color: var(--brand-80);
+}
+.recent-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Hero Featured Grid (Easy-Games.io Mosaic) */
 .hero {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  grid-auto-rows: 172px;
-  gap: 12px;
+  grid-template-columns: 2fr 1fr 1fr 2fr 1fr;
+  grid-auto-rows: 132px;
+  gap: 10px;
   margin-bottom: 18px;
 }
 .hero-card {
   position: relative;
-  border-radius: var(--r);
+  border-radius: 12px;
   overflow: hidden;
   background: var(--card);
   display: block;
@@ -422,46 +504,38 @@ body.sidebar-collapsed .eg-shell {
 .hero-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 35%, rgba(12, 13, 20, .92) 100%);
+  background: linear-gradient(180deg, transparent 45%, rgba(12, 13, 20, .88) 100%);
 }
 .hero-info {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
   color: #fff;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-}
-.hero-info small {
-  align-self: flex-start;
-  background: var(--brand-100);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 9px;
-  border-radius: 999px;
+  gap: 2px;
 }
 .hero-info b {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 800;
   line-height: 1.25;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .7);
 }
 .hero-card.big .hero-info b {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 900;
 }
-.hero-info em {
-  font-style: normal;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--brand-60);
+@media (max-width: 1120px) {
+  .hero {
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-auto-rows: 145px;
+  }
 }
-@media (max-width: 900px) {
+@media (max-width: 800px) {
   .hero {
     grid-template-columns: 1fr 1fr;
-    grid-auto-rows: 150px;
+    grid-auto-rows: 136px;
   }
   .hero-card.big {
     grid-column: span 2;
@@ -537,11 +611,19 @@ body.sidebar-collapsed .eg-shell {
   color: var(--brand-100);
 }
 
-/* Game Grid & Easy-Games.io Cards */
+/* Game Grid & Easy-Games.io Image-First Cards */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+.grid-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(196px, 1fr);
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
 }
 .grid-sm {
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -553,28 +635,29 @@ body.sidebar-collapsed .eg-shell {
   .grid-sm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .grid, .grid-sm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid, .grid-sm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-row { grid-auto-columns: 46%; }
 }
 
 .card {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: block;
   background: var(--card);
-  border-radius: var(--r-sm);
+  border-radius: 10px;
   overflow: hidden;
   border: 1.5px solid var(--line);
-  color: var(--text) !important;
+  color: #fff !important;
   transition: transform .18s var(--ease), box-shadow .18s var(--ease), border-color .18s var(--ease);
 }
 .card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   border-color: var(--brand-80);
   box-shadow: var(--shadow-h);
 }
 .card-img {
   position: relative;
-  aspect-ratio: 16 / 10;
+  display: block;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--bg2);
 }
@@ -588,12 +671,18 @@ body.sidebar-collapsed .eg-shell {
 .card:hover .card-img img {
   transform: scale(1.06);
 }
+.card-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 48%, rgba(12, 13, 20, .88) 100%);
+  pointer-events: none;
+}
 .card-play {
   position: absolute;
   right: 8px;
   bottom: 8px;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   background: var(--brand-100);
   color: #fff;
@@ -611,13 +700,41 @@ body.sidebar-collapsed .eg-shell {
   transform: scale(1);
 }
 .card-title {
-  padding: 8px 10px;
-  font-size: 13.5px;
+  position: absolute;
+  left: 9px;
+  right: 38px;
+  bottom: 7px;
+  font-size: 13px;
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.25;
+  color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .85);
+}
+.eg-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.3;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+}
+.eg-badge-hot {
+  background: #f97316;
+}
+.eg-badge-top {
+  background: #eab308;
+  color: #0c0d14;
+}
+.eg-badge-new {
+  background: #8b5cf6;
 }
 
 /* Breadcrumbs & Page Titles */

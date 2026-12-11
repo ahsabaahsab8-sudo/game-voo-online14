@@ -4,9 +4,9 @@ const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
-const TMP_STATE = '/tmp/gamevoo_state.json';
+const TMP_STATE = '/tmp/gamevoo_state_v2.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.3.0';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -124,16 +124,16 @@ function buildInitialState() {
     site_name: 'Gamevoo Online',
     tagline: 'Play free online games instantly & read gaming insights',
     contact_email: 'contact@example.com',
-    accent: '#2563eb',
-    accent2: '#0ea5e9',
-    default_theme: 'light',
+    accent: '#6842ff',
+    accent2: '#8668ff',
+    default_theme: 'dark',
     theme_toggle: '1',
     meta_title: 'Gamevoo Online - Free Online Games & Editorial Guides',
-    meta_description: 'Play hundreds of free HTML5 games instantly in your browser and explore gaming guides, strategy tips, and digital insights.',
+    meta_description: 'Play thousands of free HTML5 games instantly in your browser and explore gaming guides, strategy tips, and digital insights.',
     meta_keywords: 'free online games, browser games, html5 games, puzzle games, arcade games, gaming guides',
     footer_text: '',
-    home_about: '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore categories, discover new releases, and read our editorial blog packed with gaming guides, brain-training tips, and browser optimization advice.</p>',
-    per_page: '24',
+    home_about: '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into 2,400+ curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore 19 categories, discover new releases, save your favorites, and read our editorial blog packed with gaming guides and browser optimization advice.</p>',
+    per_page: '48',
     blog_per_page: '10',
     home_posts: '6',
     gm_publisher: '',
@@ -175,10 +175,23 @@ function buildInitialState() {
   };
 
   const catalog = loadCatalog();
-  const seeded = catalog.filter((g) => g.s).slice(0, 120);
+  const seeded = catalog;
   const categories = [];
   const games = [];
+  const usedSlugs = new Set();
+  const usedHashes = new Set();
   const now = Date.now();
+
+  function fastSlug(base) {
+    const b = slugify(base);
+    let s = b;
+    let i = 2;
+    while (usedSlugs.has(s)) {
+      s = `${b}-${i++}`;
+    }
+    usedSlugs.add(s);
+    return s;
+  }
 
   function getOrCreateCat(name) {
     const clean = String(name || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Arcade';
@@ -200,12 +213,13 @@ function buildInitialState() {
     const thumb = String(g.i || '').trim();
     if (!title || !u || !thumb) return;
     const h = urlHash(u);
-    if (games.some((x) => x.url_hash === h)) return;
+    if (usedHashes.has(h)) return;
+    usedHashes.add(h);
     const cat = getOrCreateCat(g.c || 'Arcade');
     games.push({
       id: games.length + 1,
       title,
-      slug: uniqueSlug(games, title),
+      slug: fastSlug(title),
       description: cleanText(g.d || '', 4000),
       thumb,
       banner: '',
@@ -213,7 +227,7 @@ function buildInitialState() {
       url_hash: h,
       category_id: cat.id,
       plays: ((idx * 137 + 42) % 980) + 25,
-      featured: idx < 8 ? 1 : 0,
+      featured: idx < 12 ? 1 : 0,
       status: 1,
       created_at: new Date(now - ((idx % 14) * 86400 + idx * 1020) * 1000).toISOString(),
     });
@@ -316,10 +330,20 @@ function frameSrc(g, st) {
   return u;
 }
 
+function catIcon(name) {
+  const map = {
+    Action: '⚔️', Puzzles: '🧩', Adventure: '🗺️', Sports: '🏅', Hypercasual: '🎯',
+    Shooting: '🔫', Racing: '🏎️', Girls: '👑', Fighting: '🥊', Cooking: '🍳',
+    Soccer: '⚽', Clicker: '👆', Boys: '🚀', Arcade: '🕹️', Multiplayer: '👥',
+    '.IO': '🌐', '2 Player': '🎮', '3D': '🧊', Bejeweled: '💎',
+  };
+  return map[name] || '🎮';
+}
+
 function gameCard(g) {
   return (
-    `<a class="card" href="/game/${e(g.slug)}">` +
-    `<span class="card-img"><img loading="lazy" decoding="async" width="512" height="384" src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}"></span>` +
+    `<a class="card" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}">` +
+    `<span class="card-img"><img loading="lazy" decoding="async" width="512" height="384" src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}"><span class="card-play">&#9654;</span></span>` +
     `<span class="card-title">${e(g.title)}</span></a>`
   );
 }
@@ -385,23 +409,27 @@ function navCategories(st) {
 
 function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame = false) {
   const site = getSet(st, 'site_name', 'Gamevoo Online');
-  const accent = getSet(st, 'accent', '#2563eb');
-  const accent2 = getSet(st, 'accent2', '#0ea5e9');
-  const defTheme = getSet(st, 'default_theme', 'light') === 'dark' ? 'dark' : 'light';
+  const accent = getSet(st, 'accent', '#6842ff');
+  const accent2 = getSet(st, 'accent2', '#8668ff');
+  const defTheme = getSet(st, 'default_theme', 'dark') === 'light' ? 'light' : 'dark';
   const showToggle = getSet(st, 'theme_toggle', '1') !== '0';
   const logo = getSet(st, 'logo');
   const fav = getSet(st, 'favicon') || 'assets/img/favicon.svg';
   const cats = navCategories(st);
   const fpages = st.pages.filter((p) => p.footer).sort((a, b) => (a.sort - b.sort) || (a.id - b.id));
   const t = title || getSet(st, 'meta_title', site);
+  const totalGames = st.games.filter((g) => g.status === 1).length;
 
-  const topCats = cats.slice(0, 7);
-  const moreCats = cats.slice(7);
-  const navCats = topCats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('');
-  const moreHtml = moreCats.length
-    ? `<details class="more"><summary>More &#9662;</summary><div class="more-list">${moreCats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('')}</div></details>`
-    : '';
-  const footCats = cats.slice(0, 8).map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('');
+  const sideCats = cats
+    .map(
+      (c) =>
+        `<a class="side-link" href="/category/${e(c.slug)}" title="${e(c.name)} Games">` +
+        `<span class="side-ico">${catIcon(c.name)}</span>` +
+        `<span class="side-lbl">${e(c.name)}</span>` +
+        `<span class="side-cnt">${c.n}</span></a>`
+    )
+    .join('');
+  const footCats = cats.slice(0, 10).map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('');
   const footPages = fpages.map((p) => `<a href="/${e(p.slug)}">${e(p.title)}</a>`).join('');
 
   const brandHtml = logo
@@ -414,7 +442,7 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
     ? `<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>`
     : '';
   const toggleBtn = showToggle
-    ? `<button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light/dark theme">&#9728;</button>`
+    ? `<button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light/dark theme" title="Toggle theme">&#9728;</button>`
     : '';
   const adHdr = renderAd(st, 'header', isGame);
   const adFtr = renderAd(st, 'footer', isGame);
@@ -451,47 +479,84 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
 <title>${e(t)}</title>
 <meta name="description" content="${e(getSet(st, 'meta_description'))}">
 <link rel="icon" href="${e(assetUrl(fav))}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 ${toggleScript}
 <style>:root{--accent:${e(accent)};--accent2:${e(accent2)}}</style>
 <link rel="stylesheet" href="/assets/css/style.css?v=${APP_VERSION}">
 ${headExtra}
 </head>
-<body>
+<body class="eg-body">
 <header class="site-header">
-  <div class="wrap bar">
-    <a class="brand" href="/" aria-label="${e(site)}">${brandHtml}</a>
+  <div class="bar">
+    <div class="bar-left">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle Sidebar" aria-expanded="true">&#9776;</button>
+      <a class="brand" href="/" aria-label="${e(site)}">${brandHtml}</a>
+    </div>
     <form class="search" action="/search" method="get" role="search">
-      <input type="search" name="q" value="${e(query)}" placeholder="Search games..." aria-label="Search games" autocomplete="off" maxlength="60">
+      <input type="search" name="q" value="${e(query)}" placeholder="Search ${totalGames.toLocaleString()} games..." aria-label="Search games" autocomplete="off" maxlength="60">
       <button type="submit" aria-label="Search">&#128269;</button>
     </form>
-    ${toggleBtn}
-    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button>
-  </div>
-  <nav class="main-nav" id="mainNav">
-    <div class="wrap nav-in">
-      <a href="/">Home</a>
-      <a href="/games">All Games</a>
-      ${navCats}
-      ${moreHtml}
-      <a href="/blog">Blog</a>
+    <div class="bar-right">
+      <button class="icon-btn fav-btn" id="button-favorites" type="button" aria-label="Favorites and Recently Played" title="Favorites &amp; Recent">
+        <span>&#10084;</span><span class="fav-badge" id="favCountBadge" hidden>0</span>
+      </button>
+      ${toggleBtn}
     </div>
-  </nav>
+  </div>
 </header>
-${adHdr ? `<div class="wrap">${adHdr}</div>` : ''}
-<main class="wrap main">${content}</main>
-${adFtr ? `<div class="wrap">${adFtr}</div>` : ''}
-<footer class="site-footer">
-  <div class="wrap foot-grid">
-    <div>
-      <div class="brand-foot">${footBrand}</div>
-      <p class="muted">${e(getSet(st, 'tagline'))}</p>
+<aside class="eg-sidebar" id="mainNav" aria-label="Primary Navigation">
+  <div class="eg-sidebar-inner">
+    <div class="side-group">
+      <a class="side-link" href="/"><span class="side-ico">&#127968;</span><span class="side-lbl">Home</span></a>
+      <a class="side-link" href="/popular"><span class="side-ico">&#128293;</span><span class="side-lbl">Hot Games</span></a>
+      <a class="side-link" href="/new"><span class="side-ico">&#10024;</span><span class="side-lbl">New Games</span></a>
+      <a class="side-link" href="/games"><span class="side-ico">&#127918;</span><span class="side-lbl">All Games</span><span class="side-cnt">${totalGames}</span></a>
+      <button class="side-link side-btn" type="button" id="sideRecentBtn"><span class="side-ico">&#128337;</span><span class="side-lbl">Recently Played</span></button>
     </div>
-    <div><h4>Categories</h4>${footCats}</div>
-    <div><h4>Explore</h4><a href="/games">All Games</a><a href="/blog">Blog</a><a href="/sitemap.xml">Sitemap</a></div>
-    <div><h4>Information</h4>${footPages}</div>
+    <div class="side-sep"></div>
+    <div class="side-heading">Categories</div>
+    <div class="side-group side-cats">
+      ${sideCats}
+    </div>
+    <div class="side-sep"></div>
+    <div class="side-group">
+      <a class="side-link" href="/blog"><span class="side-ico">&#128214;</span><span class="side-lbl">Blog &amp; Guides</span></a>
+      <a class="side-link" href="/contact-us"><span class="side-ico">&#9993;</span><span class="side-lbl">Contact</span></a>
+    </div>
   </div>
-  <div class="wrap copy">&copy; ${new Date().getFullYear()} ${e(site)}. All rights reserved. Game titles and images belong to their respective owners.</div>
-</footer>
+</aside>
+<div class="eg-shell" id="layoutMain">
+  ${adHdr ? `<div class="wrap top-ad">${adHdr}</div>` : ''}
+  <main class="wrap main">${content}</main>
+  ${adFtr ? `<div class="wrap bot-ad">${adFtr}</div>` : ''}
+  <footer class="site-footer">
+    <div class="wrap foot-grid">
+      <div>
+        <div class="brand-foot">${footBrand}</div>
+        <p class="muted">${e(getSet(st, 'tagline'))}</p>
+      </div>
+      <div><h4>Categories</h4>${footCats}</div>
+      <div><h4>Explore</h4><a href="/games">All ${totalGames.toLocaleString()} Games</a><a href="/popular">Hot Games</a><a href="/new">New Games</a><a href="/blog">Blog</a><a href="/sitemap.xml">Sitemap</a></div>
+      <div><h4>Information</h4>${footPages}</div>
+    </div>
+    <div class="wrap copy">&copy; ${new Date().getFullYear()} ${e(site)}. All rights reserved. Game titles and images belong to their respective owners.</div>
+  </footer>
+</div>
+<div class="fav-backdrop" id="favBackdrop" hidden></div>
+<aside class="fav-drawer" id="panel-favorites" aria-label="Favorites and Recently Played" hidden>
+  <div class="fav-head">
+    <h3>&#10084; My Games</h3>
+    <button type="button" class="icon-btn" id="closeFavorites" aria-label="Close">&times;</button>
+  </div>
+  <div class="fav-tabs">
+    <button type="button" class="fav-tab active" data-tab="fav">Favorites</button>
+    <button type="button" class="fav-tab" data-tab="recent">Recently Played</button>
+  </div>
+  <div class="fav-list" id="favDrawerList"></div>
+</aside>
+<button type="button" class="back-to-top" id="backToTop" aria-label="Back to top" hidden>&#8593;</button>
 <script src="/assets/js/app.js?v=${APP_VERSION}" defer></script>
 ${bodyEnd}
 </body>
@@ -499,7 +564,7 @@ ${bodyEnd}
 }
 
 function renderHome(st, baseUrl) {
-  const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '24'), 10) || 24));
+  const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
   const homePosts = Math.max(0, Math.min(20, parseInt(getSet(st, 'home_posts', '6'), 10) || 6));
   const pubGames = st.games
     .filter((g) => g.status === 1)
@@ -507,7 +572,7 @@ function renderHome(st, baseUrl) {
   let featured = pubGames.filter((g) => g.featured === 1).slice(0, 5);
   if (featured.length < 5) featured = pubGames.slice(0, 5);
   const fids = new Set(featured.map((g) => g.id));
-  const latestShow = pubGames.filter((g) => !fids.has(g.id)).slice(0, perPage);
+  const latestShow = pubGames.filter((g) => !fids.has(g.id)).slice(0, Math.min(24, perPage));
   const popular = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 12);
   const cats = navCategories(st);
   const byCount = [...cats].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
@@ -518,16 +583,19 @@ function renderHome(st, baseUrl) {
       const fp = i === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
       const badge = i === 0 ? '<small>&#9733; Featured</small>' : '';
       const playNow = i === 0 ? '<em>Play now &rarr;</em>' : '';
-      return `<a class="hero-card${big}" href="/game/${e(g.slug)}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" ${fp}><span class="hero-shade"></span><span class="hero-info">${badge}<b>${e(g.title)}</b>${playNow}</span></a>`;
+      return `<a class="hero-card${big}" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" ${fp}><span class="hero-shade"></span><span class="hero-info">${badge}<b>${e(g.title)}</b>${playNow}</span></a>`;
     })
     .join('');
 
-  const chips = cats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)} <small>${c.n}</small></a>`).join('');
+  const chips = cats
+    .map((c) => `<a href="/category/${e(c.slug)}"><span>${catIcon(c.name)}</span> ${e(c.name)} <small>${c.n}</small></a>`)
+    .join('');
+
   const catSections = byCount
-    .slice(0, 4)
     .map((c, ci) => {
       const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 6);
-      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">See all &rarr;</a></div>${gameGrid(gs, 'grid-sm')}</section>${renderAd(st, `home_cat_${ci + 1}`, false)}`;
+      const adHtml = ci < 4 ? renderAd(st, `home_cat_${ci + 1}`, false) : '';
+      return `<section><div class="sec-head"><h2>${catIcon(c.name)} ${e(c.name)} Games <span class="sec-cnt">${c.n}</span></h2><a href="/category/${e(c.slug)}">View all ${c.n} &rarr;</a></div>${gameGrid(gs, 'grid-sm')}</section>${adHtml}`;
     })
     .join('');
 
@@ -551,13 +619,13 @@ function renderHome(st, baseUrl) {
 <div class="chips" aria-label="Categories">${chips}</div>
 ${renderAd(st, 'home', false)}
 <section>
-  <div class="sec-head"><h2>&#128293; New &amp; Trending Games</h2><a href="/games">View all ${pubGames.length} games &rarr;</a></div>
-  ${gameGrid(latestShow)}
+  <div class="sec-head"><h2>&#128293; Hot &amp; Most Played</h2><a href="/popular">View all &rarr;</a></div>
+  ${gameGrid(popular, 'grid-sm')}
 </section>
 ${renderAd(st, 'home_mid', false)}
 <section>
-  <div class="sec-head"><h2>&#127942; Most Played</h2></div>
-  ${gameGrid(popular, 'grid-sm')}
+  <div class="sec-head"><h2>&#10024; New Games <span class="sec-cnt">${pubGames.length.toLocaleString()}</span></h2><a href="/games">Browse all ${pubGames.length.toLocaleString()} games &rarr;</a></div>
+  ${gameGrid(latestShow)}
 </section>
 ${renderAd(st, 'home_cat', false)}
 ${catSections}
@@ -1305,13 +1373,33 @@ module.exports = async (req, res) => {
   }
 
   if (seg[0] === 'games' && seg.length === 1) {
-    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '24'), 10) || 24));
+    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
     const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
     const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
     const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
-    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>All Games</span></nav><h1 class="page-title">All Games</h1><p class="muted lead">Browse every free online game on ${e(getSet(st, 'site_name'))}, newest first.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/games')}`;
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>All Games</span></nav><h1 class="page-title">All Games (${pubGames.length.toLocaleString()})</h1><p class="muted lead">Browse every free online game on ${e(getSet(st, 'site_name'))}, newest first.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/games')}`;
     return send(res, renderLayout(st, body, `All Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl));
+  }
+
+  if (seg[0] === 'popular' && seg.length === 1) {
+    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
+    const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.plays - a.plays || b.id - a.id);
+    const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
+    const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Hot Games</span></nav><h1 class="page-title">&#128293; Hot &amp; Most Played Games</h1><p class="muted lead">The most played HTML5 games on ${e(getSet(st, 'site_name'))}.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/popular')}`;
+    return send(res, renderLayout(st, body, `Hot Games | ${getSet(st, 'site_name')}`, '', baseUrl));
+  }
+
+  if (seg[0] === 'new' && seg.length === 1) {
+    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
+    const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.id - a.id);
+    const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
+    const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>New Games</span></nav><h1 class="page-title">&#10024; New Games</h1><p class="muted lead">Freshly added browser games ready to play instantly.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/new')}`;
+    return send(res, renderLayout(st, body, `New Games | ${getSet(st, 'site_name')}`, '', baseUrl));
   }
 
   if (seg[0] === 'category' && seg.length === 2) {
@@ -1354,9 +1442,16 @@ module.exports = async (req, res) => {
         </div>
       </div>
     </div>
-    <div class="player-bar">
+    <div class="player-bar" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}">
       <span class="muted">&#127918; ${e(fmtNum(g.plays))} plays &middot; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a></span>
-      <span><button type="button" class="btn-sm" id="reloadBtn">&#8635; Reload</button> <button type="button" class="btn-sm" id="fsBtn">&#9974; Fullscreen</button></span>
+      <span class="player-actions">
+        <button type="button" class="btn-sm" id="likeGame" title="Like">&#128077; <span id="likeCount">0</span></button>
+        <button type="button" class="btn-sm" id="dislikeGame" title="Dislike">&#128078;</button>
+        <button type="button" class="btn-sm" id="addFavoritesGame" title="Add to Favorites">&#10084; Favorite</button>
+        <button type="button" class="btn-sm" id="expandBtn" title="Theater Mode">&#8690; Theater</button>
+        <button type="button" class="btn-sm" id="reloadBtn">&#8635; Reload</button>
+        <button type="button" class="btn-sm" id="fsBtn">&#9974; Fullscreen</button>
+      </span>
     </div>
     ${renderAd(st, 'game_below', true)}
     <section class="prose box"><h2>About ${e(g.title)}</h2>${paras}</section>

@@ -17,16 +17,16 @@ function default_settings($siteName) {
         'site_name' => $siteName,
         'tagline' => 'Play free online games instantly & read gaming insights',
         'contact_email' => 'contact@example.com',
-        'accent' => '#2563eb',
-        'accent2' => '#0ea5e9',
-        'default_theme' => 'light',
+        'accent' => '#6842ff',
+        'accent2' => '#8668ff',
+        'default_theme' => 'dark',
         'theme_toggle' => '1',
         'meta_title' => $siteName . ' - Free Online Games & Editorial Guides',
-        'meta_description' => 'Play hundreds of free HTML5 games instantly in your browser and explore gaming guides, strategy tips, and digital insights on ' . $siteName . '.',
+        'meta_description' => 'Play thousands of free HTML5 games instantly in your browser and explore gaming guides, strategy tips, and digital insights on ' . $siteName . '.',
         'meta_keywords' => 'free online games, browser games, html5 games, puzzle games, arcade games, gaming guides',
         'footer_text' => '',
-        'home_about' => '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore categories, discover new releases, and read our editorial blog packed with gaming guides, brain-training tips, and browser optimization advice.</p>',
-        'per_page' => '24',
+        'home_about' => '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into 2,400+ curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore categories, discover new releases, and read our editorial blog packed with gaming guides, brain-training tips, and browser optimization advice.</p>',
+        'per_page' => '48',
         'blog_per_page' => '10',
         'home_posts' => '6',
         'gm_publisher' => '', 'gp_sid' => '', 'logo' => '', 'favicon' => '',
@@ -87,7 +87,7 @@ function seed_starter_posts($onlyMissing = false) {
     return $added;
 }
 
-function seed_site($siteName, $installCount = 120) {
+function seed_site($siteName, $installCount = 2500) {
     foreach (default_settings($siteName) as $k => $v) { set_setting($k, $v); }
     $content = require __DIR__ . '/seed_content.php';
 
@@ -100,7 +100,6 @@ function seed_site($siteName, $installCount = 120) {
     $cat = json_decode((string)file_get_contents(ROOT . '/data/catalog.json'), true) ?: [];
     $n = 0; $now = time();
     foreach ($cat as $g) {
-        if (empty($g['s'])) { continue; }
         $ts = date('Y-m-d H:i:s', $now - random_int(60, 14 * 86400)); // spread over last 2 weeks
         if (add_game(['t' => $g['t'], 'd' => $g['d'], 'i' => $g['i'], 'u' => $g['u'], 'c' => $g['c']], 1, $ts)) { $n++; }
         if ($n >= $installCount) { break; }

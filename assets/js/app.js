@@ -5,65 +5,279 @@
   icon();
   if (tb) tb.addEventListener('click', function () {
     var n = de.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    de.setAttribute('data-theme', n); try { localStorage.setItem('theme', n); } catch (e) {} icon();
+    de.setAttribute('data-theme', n);
+    try { localStorage.setItem('theme', n); } catch (e) {}
+    icon();
   });
-  var mb = d.getElementById('menuBtn'), nav = d.getElementById('mainNav');
-  if (mb && nav) mb.addEventListener('click', function () { var o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
 
-  // header "More" dropdown menu: viewport edge guard, click-outside & Escape close
-  var mores = d.querySelectorAll('.main-nav details.more');
-  if (mores.length) {
-    mores.forEach(function (det) {
-      var list = det.querySelector('.more-list');
-      det.addEventListener('toggle', function () {
-        if (!det.open) { if (list) list.classList.remove('align-right'); return; }
-        mores.forEach(function (other) { if (other !== det) other.open = false; });
-        if (list) {
-          list.classList.remove('align-right');
-          var r = list.getBoundingClientRect();
-          if (r.right > window.innerWidth - 12) list.classList.add('align-right');
-        }
-      });
+  // Easy-Games.io style collapsible sidebar (desktop) + slide-out drawer (mobile)
+  var mb = d.getElementById('menuBtn'), nav = d.getElementById('mainNav');
+  if (mb && nav) {
+    try {
+      if (window.innerWidth > 960 && localStorage.getItem('gv_side_collapsed') === '1') {
+        d.body.classList.add('sidebar-collapsed');
+        mb.setAttribute('aria-expanded', 'false');
+      }
+    } catch (e) {}
+    mb.addEventListener('click', function () {
+      if (window.innerWidth <= 960) {
+        var o = nav.classList.toggle('open');
+        mb.setAttribute('aria-expanded', o ? 'true' : 'false');
+      } else {
+        var c = d.body.classList.toggle('sidebar-collapsed');
+        mb.setAttribute('aria-expanded', c ? 'false' : 'true');
+        try { localStorage.setItem('gv_side_collapsed', c ? '1' : '0'); } catch (e) {}
+      }
     });
     d.addEventListener('click', function (e) {
-      mores.forEach(function (det) { if (det.open && !det.contains(e.target)) det.open = false; });
+      if (window.innerWidth <= 960 && nav.classList.contains('open')) {
+        if (!nav.contains(e.target) && e.target !== mb && !mb.contains(e.target)) {
+          nav.classList.remove('open');
+          mb.setAttribute('aria-expanded', 'false');
+        }
+      }
     });
-    d.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') mores.forEach(function (det) { det.open = false; });
+  }
+
+  // Highlight active sidebar link
+  if (nav) {
+    var cur = window.location.pathname.replace(/\/+$/, '') || '/';
+    nav.querySelectorAll('a.side-link').forEach(function (a) {
+      var href = (a.getAttribute('href') || '').replace(/\/+$/, '') || '/';
+      if (href === cur || (href !== '/' && cur.indexOf(href + '/') === 0)) {
+        a.classList.add('active');
+      }
     });
   }
 
   // broken thumbnail fallback
   d.addEventListener('error', function (e) {
     var t = e.target;
-    if (t && t.tagName === 'IMG' && !t.dataset.fb) { t.dataset.fb = 1; var base = (d.querySelector('link[rel=stylesheet]') || {}).href || ''; t.src = base.replace(/assets\/css\/.*$/, 'assets/img/placeholder.svg'); }
+    if (t && t.tagName === 'IMG' && !t.dataset.fb) {
+      t.dataset.fb = 1;
+      var base = (d.querySelector('link[rel=stylesheet]') || {}).href || '';
+      t.src = base.replace(/assets\/css\/.*$/, 'assets/img/placeholder.svg');
+    }
   }, true);
 
-  // game player
+  // Favorites & Recently Played storage helpers
+  function readList(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function writeList(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr.slice(0, 40))); } catch (e) {}
+  }
+  function readObj(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || '{}');
+      return v && typeof v === 'object' ? v : {};
+    } catch (e) { return {}; }
+  }
+  function writeObj(key, obj) {
+    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  var favBtn = d.getElementById('button-favorites');
+  var sideRecentBtn = d.getElementById('sideRecentBtn');
+  var favDrawer = d.getElementById('panel-favorites');
+  var favBackdrop = d.getElementById('favBackdrop');
+  var closeFav = d.getElementById('closeFavorites');
+  var favListEl = d.getElementById('favDrawerList');
+  var favBadge = d.getElementById('favCountBadge');
+  var activeTab = 'fav';
+
+  function updateFavBadge() {
+    if (!favBadge) return;
+    var favs = readList('gv_favorites');
+    if (favs.length > 0) {
+      favBadge.textContent = favs.length > 99 ? '99+' : String(favs.length);
+      favBadge.hidden = false;
+    } else {
+      favBadge.hidden = true;
+    }
+  }
+  updateFavBadge();
+
+  function renderDrawer() {
+    if (!favListEl) return;
+    var items = readList(activeTab === 'recent' ? 'gv_recent' : 'gv_favorites');
+    if (!items.length) {
+      favListEl.innerHTML = '<div class="fav-empty">' +
+        (activeTab === 'recent' ? 'No recently played games yet. Click any game to start playing!' : 'No favorite games yet. Click &#10084; Favorite on any game page!') +
+        '</div>';
+      return;
+    }
+    favListEl.innerHTML = items.map(function (g) {
+      var slug = String(g.slug || '').replace(/"/g, '&quot;');
+      var title = String(g.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      var thumb = String(g.thumb || '').replace(/"/g, '&quot;');
+      return '<a class="fav-item" href="/game/' + slug + '">' +
+        '<img src="' + thumb + '" alt="" loading="lazy">' +
+        '<span><b>' + title + '</b><small>Play now &rarr;</small></span>' +
+        '</a>';
+    }).join('');
+  }
+
+  function openDrawer(tab) {
+    if (!favDrawer || !favBackdrop) return;
+    if (tab) activeTab = tab;
+    favDrawer.querySelectorAll('.fav-tab').forEach(function (t) {
+      t.classList.toggle('active', t.getAttribute('data-tab') === activeTab);
+    });
+    renderDrawer();
+    favDrawer.hidden = false;
+    favBackdrop.hidden = false;
+    setTimeout(function () { favDrawer.classList.add('open'); }, 10);
+  }
+  function closeDrawer() {
+    if (!favDrawer || !favBackdrop) return;
+    favDrawer.classList.remove('open');
+    setTimeout(function () { favDrawer.hidden = true; favBackdrop.hidden = true; }, 180);
+  }
+
+  if (favBtn) favBtn.addEventListener('click', function () { openDrawer('fav'); });
+  if (sideRecentBtn) sideRecentBtn.addEventListener('click', function () { openDrawer('recent'); });
+  if (closeFav) closeFav.addEventListener('click', closeDrawer);
+  if (favBackdrop) favBackdrop.addEventListener('click', closeDrawer);
+  if (favDrawer) {
+    favDrawer.querySelectorAll('.fav-tab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        activeTab = t.getAttribute('data-tab') || 'fav';
+        favDrawer.querySelectorAll('.fav-tab').forEach(function (x) {
+          x.classList.toggle('active', x === t);
+        });
+        renderDrawer();
+      });
+    });
+  }
+
+  // Back to top button
+  var btt = d.getElementById('backToTop');
+  if (btt) {
+    window.addEventListener('scroll', function () {
+      btt.hidden = window.scrollY < 420;
+    }, { passive: true });
+    btt.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  // Game player + Like / Dislike / Favorite / Theater / Fullscreen
   var p = d.getElementById('player'), play = d.getElementById('playBtn');
+  var pbar = d.querySelector('.player-bar[data-slug]');
+  if (pbar) {
+    var gData = {
+      slug: pbar.getAttribute('data-slug'),
+      title: pbar.getAttribute('data-title'),
+      thumb: pbar.getAttribute('data-thumb')
+    };
+    if (gData.slug) {
+      var rec = readList('gv_recent').filter(function (x) { return x.slug !== gData.slug; });
+      rec.unshift(gData);
+      writeList('gv_recent', rec);
+    }
+
+    var addFavBtn = d.getElementById('addFavoritesGame');
+    function syncFavBtn() {
+      if (!addFavBtn) return;
+      var favs = readList('gv_favorites');
+      var isFav = favs.some(function (x) { return x.slug === gData.slug; });
+      addFavBtn.classList.toggle('active', isFav);
+      addFavBtn.innerHTML = isFav ? '&#10084; Favorited' : '&#10084; Favorite';
+    }
+    syncFavBtn();
+    if (addFavBtn) {
+      addFavBtn.addEventListener('click', function () {
+        var favs = readList('gv_favorites');
+        var idx = favs.findIndex(function (x) { return x.slug === gData.slug; });
+        if (idx >= 0) favs.splice(idx, 1);
+        else favs.unshift(gData);
+        writeList('gv_favorites', favs);
+        syncFavBtn();
+        updateFavBadge();
+      });
+    }
+
+    var likeBtn = d.getElementById('likeGame'), dislikeBtn = d.getElementById('dislikeGame'), likeCnt = d.getElementById('likeCount');
+    if (likeBtn && dislikeBtn) {
+      var votes = readObj('gv_votes');
+      var seedLikes = 12 + (gData.slug.length * 7) % 85;
+      function syncVotes() {
+        var v = votes[gData.slug] || 0;
+        likeBtn.classList.toggle('active', v === 1);
+        dislikeBtn.classList.toggle('active', v === -1);
+        if (likeCnt) likeCnt.textContent = String(seedLikes + (v === 1 ? 1 : 0));
+      }
+      syncVotes();
+      likeBtn.addEventListener('click', function () {
+        votes[gData.slug] = votes[gData.slug] === 1 ? 0 : 1;
+        writeObj('gv_votes', votes);
+        syncVotes();
+      });
+      dislikeBtn.addEventListener('click', function () {
+        votes[gData.slug] = votes[gData.slug] === -1 ? 0 : -1;
+        writeObj('gv_votes', votes);
+        syncVotes();
+      });
+    }
+
+    var expBtn = d.getElementById('expandBtn');
+    var layout = d.querySelector('.game-layout');
+    if (expBtn && layout) {
+      expBtn.addEventListener('click', function () {
+        var on = layout.classList.toggle('theater');
+        expBtn.classList.toggle('active', on);
+      });
+    }
+  }
+
   if (p && play) {
     var cover = p.querySelector('.cover');
     function start() {
       var f = d.createElement('iframe');
-      f.src = p.getAttribute('data-src'); f.id = 'gameFrame'; f.title = d.title;
+      f.src = p.getAttribute('data-src');
+      f.id = 'gameFrame';
+      f.title = d.title;
       f.setAttribute('allow', 'autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *; midi *; xr-spatial-tracking *');
-      f.setAttribute('allowfullscreen', ''); f.setAttribute('scrolling', 'no');
+      f.setAttribute('allowfullscreen', '');
+      f.setAttribute('scrolling', 'no');
       f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
       if (cover) cover.style.display = 'none';
-      var old = p.querySelector('iframe'); if (old) old.remove();
-      p.appendChild(f); f.focus();
+      var old = p.querySelector('iframe');
+      if (old) old.remove();
+      p.appendChild(f);
+      f.focus();
     }
     play.addEventListener('click', start);
-    var rb = d.getElementById('reloadBtn'); if (rb) rb.addEventListener('click', function () { var f = p.querySelector('iframe'); if (f) f.src = f.src; else start(); });
+    var rb = d.getElementById('reloadBtn');
+    if (rb) rb.addEventListener('click', function () { var f = p.querySelector('iframe'); if (f) f.src = f.src; else start(); });
     var fb = d.getElementById('fsBtn');
     if (fb) fb.addEventListener('click', function () {
       if (!p.querySelector('iframe')) start();
       var el = p;
-      if (d.fullscreenElement || p.classList.contains('pseudo-fs')) { if (d.exitFullscreen && d.fullscreenElement) d.exitFullscreen(); p.classList.remove('pseudo-fs'); return; }
+      if (d.fullscreenElement || p.classList.contains('pseudo-fs')) {
+        if (d.exitFullscreen && d.fullscreenElement) d.exitFullscreen();
+        p.classList.remove('pseudo-fs');
+        return;
+      }
       var req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) { try { var r = req.call(el); if (r && r.catch) r.catch(function () { p.classList.add('pseudo-fs'); }); } catch (e) { p.classList.add('pseudo-fs'); } }
-      else p.classList.add('pseudo-fs');
+      if (req) {
+        try {
+          var r = req.call(el);
+          if (r && r.catch) r.catch(function () { p.classList.add('pseudo-fs'); });
+        } catch (e) { p.classList.add('pseudo-fs'); }
+      } else {
+        p.classList.add('pseudo-fs');
+      }
     });
-    d.addEventListener('keydown', function (e) { if (e.key === 'Escape') p.classList.remove('pseudo-fs'); });
+    d.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        p.classList.remove('pseudo-fs');
+        closeDrawer();
+      }
+    });
   }
 })();

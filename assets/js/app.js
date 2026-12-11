@@ -6,7 +6,7 @@
   if (tb) tb.addEventListener('click', function () {
     var n = de.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     de.setAttribute('data-theme', n);
-    try { localStorage.setItem('theme', n); } catch (e) {}
+    try { localStorage.setItem('gv_theme_v2', n); } catch (e) {}
     icon();
   });
 
@@ -189,6 +189,59 @@
     btt.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+  }
+
+  // Infinite scroll & Load More for all 24,895 games
+  var infGrid = d.getElementById('infiniteGrid');
+  var loadMoreBtn = d.getElementById('loadMoreBtn');
+  if (infGrid) {
+    var loadingMore = false;
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function loadNextPage() {
+      if (loadingMore || infGrid.getAttribute('data-has-more') !== '1') return;
+      loadingMore = true;
+      if (loadMoreBtn) loadMoreBtn.textContent = 'Loading games...';
+      var nextPg = (parseInt(infGrid.getAttribute('data-page') || '1', 10) || 1) + 1;
+      var apiBase = infGrid.getAttribute('data-api') || '/api/games?sort=new';
+      var sep = apiBase.indexOf('?') >= 0 ? '&' : '?';
+      fetch(apiBase + sep + 'page=' + nextPg + '&limit=36')
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && Array.isArray(data.items) && data.items.length) {
+            var frag = d.createDocumentFragment();
+            data.items.forEach(function (g) {
+              var a = d.createElement('a');
+              a.className = 'card';
+              a.href = '/game/' + g.slug;
+              a.setAttribute('data-slug', g.slug);
+              a.setAttribute('data-title', g.title);
+              a.setAttribute('data-thumb', g.thumb);
+              a.innerHTML = '<span class="card-img"><img loading="lazy" decoding="async" width="512" height="288" src="' + esc(g.thumb) + '" alt="' + esc(g.title) + '"><span class="card-shade"></span><span class="card-title">' + esc(g.title) + '</span><span class="card-play">&#9654;</span></span>';
+              frag.appendChild(a);
+            });
+            infGrid.appendChild(frag);
+            infGrid.setAttribute('data-page', String(nextPg));
+          }
+          infGrid.setAttribute('data-has-more', data && data.hasMore ? '1' : '0');
+          if (loadMoreBtn) {
+            if (data && data.hasMore) loadMoreBtn.textContent = 'Load More Games';
+            else loadMoreBtn.style.display = 'none';
+          }
+          loadingMore = false;
+        })
+        .catch(function () {
+          loadingMore = false;
+          if (loadMoreBtn) loadMoreBtn.textContent = 'Load More Games';
+        });
+    }
+    if (loadMoreBtn) loadMoreBtn.addEventListener('click', loadNextPage);
+    window.addEventListener('scroll', function () {
+      if (infGrid.getAttribute('data-has-more') !== '1' || loadingMore) return;
+      var rect = infGrid.getBoundingClientRect();
+      if (rect.bottom <= window.innerHeight + 600) loadNextPage();
+    }, { passive: true });
   }
 
   // Game player + Like / Dislike / Favorite / Theater / Fullscreen

@@ -95,9 +95,33 @@ img {
 }
 
 .wrap {
-  max-width: 1520px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 22px;
+  padding: 0 18px;
+}
+
+.eg-with-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  gap: 18px;
+  align-items: start;
+}
+.eg-right-ads {
+  position: sticky;
+  top: calc(var(--header-h) + 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+@media (max-width: 1180px) {
+  .eg-with-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eg-right-ads {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
 }
 
 /* Fixed Top Header (Easy-Games.io 60px Glass Bar) */
@@ -614,13 +638,22 @@ body.sidebar-collapsed .eg-shell {
 /* Game Grid & Easy-Games.io Image-First Cards */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 12px;
+}
+.grid-big {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 12px;
+}
+.load-more-wrap {
+  text-align: center;
+  margin: 22px 0 8px;
 }
 .grid-row {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(196px, 1fr);
+  grid-auto-columns: minmax(230px, 1fr);
   overflow-x: auto;
   padding-bottom: 6px;
   scrollbar-width: thin;
@@ -635,8 +668,8 @@ body.sidebar-collapsed .eg-shell {
   .grid-sm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .grid, .grid-sm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .grid-row { grid-auto-columns: 46%; }
+  .grid, .grid-big, .grid-sm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-row { grid-auto-columns: 48%; }
 }
 
 .card {

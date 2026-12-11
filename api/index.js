@@ -443,7 +443,7 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
     ? `<img src="${e(assetUrl(logo))}" alt="${e(site)}" class="logo-img">`
     : `<span class="brand-foot-wrap"><img src="${e(assetUrl(fav))}" alt="" width="28" height="28" class="brand-icon"><b>${e(site)}</b></span>`;
   const toggleScript = showToggle
-    ? `<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>`
+    ? `<script>try{var t=localStorage.getItem('gv_theme_v2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>`
     : '';
   const toggleBtn = showToggle
     ? `<button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light/dark theme" title="Toggle theme">&#9728;</button>`
@@ -474,6 +474,14 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
     }
     bodyEnd += getSet(st, 'body_end_code');
   }
+
+  const rightRailAds = !isGame
+    ? `<aside class="eg-right-ads" aria-label="Sponsored">` +
+      renderAd(st, 'game_side', false) +
+      renderAd(st, 'game_side_bottom', false) +
+      renderAd(st, 'home_bottom', false) +
+      `</aside>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="en" data-theme="${e(defTheme)}">
@@ -535,7 +543,10 @@ ${headExtra}
 </aside>
 <div class="eg-shell" id="layoutMain">
   ${adHdr ? `<div class="wrap top-ad">${adHdr}</div>` : ''}
-  <main class="wrap main">${content}</main>
+  <div class="wrap ${rightRailAds ? 'eg-with-rail' : ''}">
+    <main class="main">${content}</main>
+    ${rightRailAds}
+  </div>
   ${adFtr ? `<div class="wrap bot-ad">${adFtr}</div>` : ''}
   <footer class="site-footer">
     <div class="wrap foot-grid">
@@ -595,9 +606,10 @@ function renderHome(st, baseUrl) {
 
   const catSections = byCount
     .map((c, ci) => {
-      const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 7);
-      const adHtml = ci < 4 ? renderAd(st, `home_cat_${ci + 1}`, false) : '';
-      return `<section><div class="sec-head"><h2>${e(c.name)} Games <span class="sec-cnt">${c.n}</span></h2><a href="/category/${e(c.slug)}">View more</a></div>${gameGrid(gs, 'grid-row')}</section>${adHtml}`;
+      const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 12);
+      const adSlot = ci % 2 === 0 ? `home_cat_${(ci % 4) + 1}` : 'home_cat';
+      const adHtml = renderAd(st, adSlot, false);
+      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">View all</a></div>${gameGrid(gs, 'grid-big')}</section>${adHtml}`;
     })
     .join('');
 
@@ -628,19 +640,24 @@ function renderHome(st, baseUrl) {
 ${renderAd(st, 'home', false)}
 <section>
   <div class="sec-head"><h2>Trending Now</h2><a href="/popular">View more</a></div>
-  ${gameGrid(popular.slice(0, 7), 'grid-row', (_, i) => (i % 2 === 0 ? 'Hot' : 'Top rated'))}
+  ${gameGrid(popular.slice(0, 12), 'grid-big', (_, i) => (i % 2 === 0 ? 'Hot' : 'Top rated'))}
 </section>
 <section>
   <div class="sec-head"><h2>Featured Games</h2><a href="/games">View more</a></div>
-  ${gameGrid(featured, 'grid-row', 'Hot')}
+  ${gameGrid(featured, 'grid-big', 'Hot')}
 </section>
 ${renderAd(st, 'home_mid', false)}
 <section>
-  <div class="sec-head"><h2>New games <span class="sec-cnt">${pubGames.length.toLocaleString()}</span></h2><a href="/new">View more</a></div>
-  ${gameGrid(latestShow.slice(0, 14), 'grid-row', 'New')}
+  <div class="sec-head"><h2>New games</h2><a href="/new">View more</a></div>
+  ${gameGrid(latestShow.slice(0, 18), 'grid-big', 'New')}
 </section>
 ${renderAd(st, 'home_cat', false)}
 ${catSections}
+<section>
+  <div class="sec-head"><h2>Explore All Games</h2><a href="/games">View all ${pubGames.length.toLocaleString()}</a></div>
+  <div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=new" data-page="1" data-has-more="1">${pubGames.slice(0, 24).map((g) => gameCard(g)).join('')}</div>
+  <div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>
+</section>
 ${postsHtml}
 ${renderAd(st, 'home_bottom', false)}
 <section class="about-box prose">${fillTokens(getSet(st, 'home_about'), st, baseUrl)}</section>`;
@@ -675,6 +692,14 @@ function renderGate(st, err = '') {
   const acc = getSet(st, 'accent', '#2563eb');
   const acc2 = getSet(st, 'accent2', '#0ea5e9');
   const errHtml = err ? `<div class="flash err">${e(err)}</div>` : '';
+  const rightRailAds = !isGame
+    ? `<aside class="eg-right-ads" aria-label="Sponsored">` +
+      renderAd(st, 'game_side', false) +
+      renderAd(st, 'game_side_bottom', false) +
+      renderAd(st, 'home_bottom', false) +
+      `</aside>`
+    : '';
+
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Restricted Access - ${e(site)}</title>
 <link rel="icon" href="${e(assetUrl(fav))}"><style>:root{--a:${e(acc)};--a2:${e(acc2)}}</style>
@@ -1045,6 +1070,14 @@ ${pagination(pg, pages, '/adminpannel/?p=games')}`;
   const titleLbl = sub === 'fetch' ? 'Fetch Games' : sub === 'code' ? 'Advertisements (Adsterra & AdSense)' : sub.replace('_', ' ');
   const flashHtml = flashMsg ? `<div class="flash ${flashMsg[0] === 'err' ? 'err' : 'ok'}">${e(flashMsg[1])}</div>` : '';
 
+  const rightRailAds = !isGame
+    ? `<aside class="eg-right-ads" aria-label="Sponsored">` +
+      renderAd(st, 'game_side', false) +
+      renderAd(st, 'game_side_bottom', false) +
+      renderAd(st, 'home_bottom', false) +
+      `</aside>`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>${e(titleLbl)} - ${e(site)} Admin</title><link rel="icon" href="${e(assetUrl(fav))}">
@@ -1384,45 +1417,71 @@ module.exports = async (req, res) => {
     return send(res, renderAdmin(st, sub, qs, baseUrl, flashMsg));
   }
 
+  if (seg[0] === 'api' && seg[1] === 'games' && seg.length === 2) {
+    const perPage = Math.max(12, Math.min(60, parseInt(qs.limit || '36', 10) || 36));
+    const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
+    const sort = String(qs.sort || 'new');
+    const catSlug = String(qs.cat || '').trim();
+    const qStr = String(qs.q || '').trim().toLowerCase();
+    let list = st.games.filter((g) => g.status === 1);
+    if (catSlug) {
+      const c = st.categories.find((x) => x.slug === catSlug);
+      list = c ? list.filter((g) => g.category_id === c.id) : [];
+    }
+    if (qStr) {
+      list = list.filter((g) => g.title.toLowerCase().includes(qStr));
+    }
+    if (sort === 'popular') list.sort((a, b) => b.plays - a.plays || b.id - a.id);
+    else if (sort === 'id') list.sort((a, b) => b.id - a.id);
+    else list.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    const start = (pageNum - 1) * perPage;
+    const chunk = list.slice(start, start + perPage).map((g) => ({
+      slug: g.slug,
+      title: g.title,
+      thumb: assetUrl(g.thumb),
+    }));
+    return send(res, JSON.stringify({ items: chunk, hasMore: start + perPage < list.length, total: list.length }), 200, 'application/json; charset=utf-8');
+  }
+
   if (seg[0] === 'games' && seg.length === 1) {
-    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
+    const perPage = 36;
     const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
-    const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
-    const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
-    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>All Games</span></nav><h1 class="page-title">All Games (${pubGames.length.toLocaleString()})</h1><p class="muted lead">Browse every free online game on ${e(getSet(st, 'site_name'))}, newest first.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/games')}`;
+    const hasMore = pageNum * perPage < pubGames.length ? '1' : '0';
+    const body = `<h1 class="page-title">All Games</h1><p class="muted lead">Browse all ${pubGames.length.toLocaleString()} free online games, scroll down to load more.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=new" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g)).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
     return send(res, renderLayout(st, body, `All Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl));
   }
 
   if (seg[0] === 'popular' && seg.length === 1) {
-    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
+    const perPage = 36;
     const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.plays - a.plays || b.id - a.id);
-    const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
-    const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
-    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Hot Games</span></nav><h1 class="page-title">&#128293; Hot &amp; Most Played Games</h1><p class="muted lead">The most played HTML5 games on ${e(getSet(st, 'site_name'))}.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/popular')}`;
+    const hasMore = pageNum * perPage < pubGames.length ? '1' : '0';
+    const body = `<h1 class="page-title">&#128293; Hot &amp; Most Played Games</h1><p class="muted lead">The most played HTML5 games on ${e(getSet(st, 'site_name'))}.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=popular" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g, i) => gameCard(g, i % 2 === 0 ? 'Hot' : 'Top rated')).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
     return send(res, renderLayout(st, body, `Hot Games | ${getSet(st, 'site_name')}`, '', baseUrl));
   }
 
   if (seg[0] === 'new' && seg.length === 1) {
-    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
+    const perPage = 36;
     const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.id - a.id);
-    const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
-    const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
-    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>New Games</span></nav><h1 class="page-title">&#10024; New Games</h1><p class="muted lead">Freshly added browser games ready to play instantly.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/new')}`;
+    const hasMore = pageNum * perPage < pubGames.length ? '1' : '0';
+    const body = `<h1 class="page-title">&#10024; New Games</h1><p class="muted lead">Freshly added browser games ready to play instantly.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=id" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g, 'New')).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
     return send(res, renderLayout(st, body, `New Games | ${getSet(st, 'site_name')}`, '', baseUrl));
   }
 
   if (seg[0] === 'category' && seg.length === 2) {
     const c = st.categories.find((x) => x.slug === seg[1]);
     if (c) {
-      const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '24'), 10) || 24));
+      const perPage = 36;
       const cgames = st.games.filter((g) => g.status === 1 && g.category_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
-      const pages = Math.max(1, Math.ceil(cgames.length / perPage));
-      const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+      const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
       const chunk = cgames.slice((pageNum - 1) * perPage, pageNum * perPage);
-      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/games">Games</a> &rsaquo; <span>${e(c.name)}</span></nav><h1 class="page-title">${e(c.name)} Games</h1><p class="muted lead">${cgames.length} games in this category, all playable instantly in your browser.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, `/category/${c.slug}`)}`;
+      const hasMore = pageNum * perPage < cgames.length ? '1' : '0';
+      const body = `<h1 class="page-title">${e(c.name)} Games</h1><p class="muted lead">${cgames.length.toLocaleString()} games in this category, all playable instantly in your browser.</p>${renderAd(st, 'home', false)}<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?cat=${e(c.slug)}" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g)).join('')}</div>${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>' : ''}${renderAd(st, 'listing_bottom', false)}`;
       return send(res, renderLayout(st, body, `Free ${c.name} Games Online | ${getSet(st, 'site_name')}`, '', baseUrl));
     }
   }

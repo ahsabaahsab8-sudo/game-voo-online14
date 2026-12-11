@@ -6,7 +6,7 @@ const querystring = require('querystring');
 const ROOT = process.cwd();
 const TMP_STATE = '/tmp/gamevoo_state_v4.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -470,7 +470,9 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
       ].filter((u) => u && /^https?:\/\//i.test(u));
       if (slList.length) {
         const sec = Math.max(5, Math.min(600, parseInt(getSet(st, 'adsterra_smartlink_interval', '30'), 10) || 30));
-        bodyEnd += `<script>(function(){var urls=${JSON.stringify(slList)},ms=${sec * 1000},k="gvo_sl_ts",ki="gvo_sl_i";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest("input,textarea,select"))return;var now=Date.now(),last=0,idx=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0;idx=parseInt(sessionStorage.getItem(ki)||"0",10)||0}catch(_){}if(now-last>=ms){var u=urls[idx%urls.length];try{sessionStorage.setItem(k,String(now));sessionStorage.setItem(ki,String(idx+1))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>\n`;
+        bodyEnd += `<script>(function(){var urls=${JSON.stringify(slList)},ms=${sec * 1000},k="gvo_sl_ts",ki="gvo_sl_i";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest(".no-pop,input,textarea,select"))return;var now=Date.now(),last=0,idx=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0;idx=parseInt(sessionStorage.getItem(ki)||"0",10)||0}catch(_){}if(now-last>=ms){var u=urls[idx%urls.length];try{sessionStorage.setItem(k,String(now));sessionStorage.setItem(ki,String(idx+1))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>\n`;
+        bodyEnd += `<div class="sb-backdrop no-pop" id="sbModal" hidden><div class="sb-modal" role="dialog" aria-modal="true" aria-labelledby="sbTitle"><div class="sb-head"><div class="sb-title-row"><span class="sb-ico">&#10003;</span><div><h3 id="sbTitle">Sponsored Break</h3><p>${e(site)} stays 100% free with non-intrusive ads.</p></div></div><button type="button" class="sb-close" id="sbClose" aria-label="Close">&times;</button></div><div class="sb-body"><span class="sb-lbl">Advertisement</span><div class="sb-slot" id="sbSlot"></div></div><div class="sb-foot"><a class="sb-btn-offer" id="sbOfferBtn" href="${e(slList[0])}" target="_blank" rel="noopener noreferrer">Sponsored Offer &#8599;</a><button type="button" class="sb-btn-continue" id="sbContinue">Continue Playing</button></div></div></div>\n`;
+        bodyEnd += `<script>(function(){var m=document.getElementById("sbModal"),slot=document.getElementById("sbSlot"),offer=document.getElementById("sbOfferBtn"),c1=document.getElementById("sbClose"),c2=document.getElementById("sbContinue"),urls=${JSON.stringify(slList)},ms=${sec * 1000},idx=0;if(!m||!slot)return;function hide(){m.hidden=true;slot.innerHTML=""}function show(){if(document.getElementById("gameFrame"))return;if(!m.hidden)return;if(offer&&urls.length){offer.href=urls[idx%urls.length];idx++}slot.innerHTML='<iframe src="/adframe?k=5b20850b69b8986bca22bd7f567bdfce&w=300&h=250" width="300" height="250" frameborder="0" scrolling="no" style="border:0;max-width:100%;display:block;margin:0 auto"></iframe>';m.hidden=false}if(c1)c1.addEventListener("click",hide);if(c2)c2.addEventListener("click",hide);m.addEventListener("click",function(e){if(e.target===m)hide()});setInterval(show,ms);})();</script>\n`;
       }
       const sticky = getSet(st, 'adsterra_sticky_bottom').trim();
       if (sticky) {

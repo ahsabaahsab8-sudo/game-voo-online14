@@ -1295,3 +1295,130 @@ body.sidebar-collapsed .eg-shell {
   margin-bottom: 4px;
   opacity: .75;
 }
+
+/* Sponsored Break 30s Modal (Strictly hidden while a game is playing) */
+.sb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(8, 10, 18, .72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.sb-backdrop[hidden] {
+  display: none !important;
+}
+.sb-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg2);
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .65);
+  overflow: hidden;
+  color: var(--text);
+}
+.sb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sb-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sb-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(74, 240, 167, .16);
+  border: 1.5px solid #4af0a7;
+  color: #4af0a7;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.sb-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+}
+.sb-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sb-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.sb-close:hover {
+  color: var(--text);
+}
+.sb-body {
+  padding: 14px 18px 16px;
+  text-align: center;
+}
+.sb-lbl {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .7px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.sb-slot {
+  min-height: 250px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.sb-btn-offer {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--pill);
+  color: var(--text) !important;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.sb-btn-offer:hover {
+  background: var(--pill-hover);
+}
+.sb-btn-continue {
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--brand-100);
+  color: #fff;
+  font: 800 13.5px/1 "Nunito", sans-serif;
+  cursor: pointer;
+}
+.sb-btn-continue:hover {
+  background: var(--brand-80);
+}

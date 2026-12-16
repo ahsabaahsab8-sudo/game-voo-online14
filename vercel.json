@@ -3,9 +3,24 @@
   "functions": {
     "api/index.js": {
       "includeFiles": "{data/catalog.json,includes/seed_content.php,head.txt,ads.txt}"
+    },
+    "api/mcp.js": {
+      "includeFiles": "data/catalog.json"
     }
   },
   "routes": [
+    {
+      "src": "/api/mcp",
+      "dest": "/api/mcp.js"
+    },
+    {
+      "src": "/mcp",
+      "dest": "/api/mcp.js"
+    },
+    {
+      "src": "/.well-known/(.*)",
+      "dest": "/.well-known/$1"
+    },
     {
       "src": "/assets/(.*)",
       "dest": "/assets/$1"

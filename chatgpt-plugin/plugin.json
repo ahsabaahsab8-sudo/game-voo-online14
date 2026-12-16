@@ -1,0 +1,6 @@
+{
+  "name": "gamevoo",
+  "version": "1.0.0",
+  "description": "Search and play 24,895+ free HTML5 games on Gamevoo.online (provided via the GameMonetize distribution network).",
+  "mcpServers": "./mcp.json"
+}

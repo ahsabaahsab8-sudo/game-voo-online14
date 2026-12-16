@@ -10,6 +10,24 @@ const SITE_ORIGIN = 'https://www.gamevoo.online';
 const WIDGET_URI = 'ui://widget/gamevoo-player.html';
 const PROTOCOL_VERSION = '2025-03-26';
 
+const FRAME_DOMAINS = [
+  SITE_ORIGIN,
+  'https://html5.gamemonetize.co',
+  'https://html5.gamemonetize.com',
+  'https://html5.gamemonetize.games',
+  'https://gamemonetize.com',
+  'https://gamemonetize.co',
+  'https://gamemonetize.games',
+  'https://www.gamemonetize.com',
+];
+
+const RESOURCE_DOMAINS = [
+  SITE_ORIGIN,
+  'https://img.gamemonetize.com',
+  'https://html5.gamemonetize.co',
+  'https://html5.gamemonetize.com',
+];
+
 const WIDGET_META = {
   'openai/widgetPrefersBorder': true,
   'openai/widgetDomain': SITE_ORIGIN,
@@ -17,15 +35,15 @@ const WIDGET_META = {
     'Interactive Gamevoo arcade card & inline HTML5 player backed by 24,895+ GameMonetize games.',
   'openai/widgetCSP': {
     connect_domains: [SITE_ORIGIN],
-    resource_domains: [SITE_ORIGIN, 'https://img.gamemonetize.com'],
-    frame_domains: ['https://html5.gamemonetize.com', 'https://gamemonetize.com'],
+    resource_domains: RESOURCE_DOMAINS,
+    frame_domains: FRAME_DOMAINS,
   },
   ui: {
     prefersBorder: true,
     csp: {
       connectDomains: [SITE_ORIGIN],
-      resourceDomains: [SITE_ORIGIN, 'https://img.gamemonetize.com'],
-      frameDomains: ['https://html5.gamemonetize.com', 'https://gamemonetize.com'],
+      resourceDomains: RESOURCE_DOMAINS,
+      frameDomains: FRAME_DOMAINS,
     },
   },
 };
@@ -158,6 +176,19 @@ function loadCatalogIndex() {
   return INDEX_CACHE;
 }
 
+function toDirectCoUrl(rawUrl) {
+  return String(rawUrl || '').replace(/^https:\/\/html5\.gamemonetize\.com\//i, 'https://html5.gamemonetize.co/');
+}
+
+function escHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function serializeGame(g) {
   return {
     id: g.id,
@@ -165,7 +196,9 @@ function serializeGame(g) {
     title: g.title,
     description: g.description,
     thumb: g.thumb,
-    embedUrl: g.embedUrl,
+    embedUrl: `${SITE_ORIGIN}/embed/${g.slug}`,
+    directUrl: toDirectCoUrl(g.embedUrl),
+    sourceUrl: g.embedUrl,
     webUrl: g.webUrl,
     category: g.category,
     categorySlug: g.categorySlug,
@@ -804,6 +837,7 @@ function buildWidgetHtml() {
         <div class="player-sub" id="playerMeta"></div>
       </div>
       <div class="player-actions">
+        <button class="btn btn-ghost" id="switchMirrorBtn" type="button">Direct Mirror</button>
         <a class="btn" id="openWebBtn" href="${SITE_ORIGIN}" target="_blank" rel="noopener">Play Fullscreen on Gamevoo.online</a>
         <button class="btn btn-ghost" id="closePlayerBtn" type="button">Back to Games</button>
       </div>
@@ -889,6 +923,7 @@ function buildWidgetHtml() {
 
   function openInlineGame(g) {
     state.selectedGame = g;
+    state.useDirectMirror = false;
     renderPlayer();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -899,6 +934,7 @@ function buildWidgetHtml() {
     var titleEl = document.getElementById('playerTitle');
     var metaEl = document.getElementById('playerMeta');
     var openBtn = document.getElementById('openWebBtn');
+    var mirrorBtn = document.getElementById('switchMirrorBtn');
 
     if (!state.selectedGame) {
       stage.classList.remove('open');
@@ -906,15 +942,25 @@ function buildWidgetHtml() {
       return;
     }
     var g = state.selectedGame;
+    var targetSrc = state.useDirectMirror && g.directUrl ? g.directUrl : g.embedUrl;
     titleEl.textContent = g.title;
-    metaEl.textContent = g.category + ' · Official GameMonetize Embed';
+    metaEl.textContent =
+      g.category +
+      (state.useDirectMirror ? ' · Direct GameMonetize (.co)' : ' · Gamevoo Player');
+    if (mirrorBtn) {
+      mirrorBtn.textContent = state.useDirectMirror ? 'Gamevoo Frame' : 'Direct Mirror';
+      mirrorBtn.onclick = function () {
+        state.useDirectMirror = !state.useDirectMirror;
+        renderPlayer();
+      };
+    }
     openBtn.href = g.webUrl;
     openBtn.onclick = function (ev) {
       ev.preventDefault();
       openExternal(g.webUrl);
     };
-    if (frame.src !== g.embedUrl) {
-      frame.src = g.embedUrl;
+    if (frame.src !== targetSrc) {
+      frame.src = targetSrc;
     }
     stage.classList.add('open');
   }
@@ -1231,6 +1277,66 @@ function readJsonBody(req) {
   });
 }
 
+async function handleEmbedRoute(slug, res) {
+  const index = loadCatalogIndex();
+  const game = index.gameBySlug.get(slugify(slug));
+  res.setHeader('Referrer-Policy', 'origin');
+  res.setHeader('Permissions-Policy', 'gamepad=*, fullscreen=*, autoplay=*, accelerometer=*, gyroscope=*');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (!game) {
+    res.statusCode = 404;
+    res.end('<!DOCTYPE html><html><body style="margin:0;background:#0b0d14;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh">Game not found</body></html>');
+    return;
+  }
+
+  let resolvedSrc = game.embedUrl;
+  let upstreamEmpty = false;
+  try {
+    const r = await fetch(game.embedUrl, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(3500),
+      headers: { Referer: `${SITE_ORIGIN}/` },
+    });
+    if (r.url) resolvedSrc = r.url;
+    const body = await r.text();
+    if (!r.ok || body.trim().length < 40) {
+      upstreamEmpty = true;
+    }
+  } catch (_) {
+    resolvedSrc = toDirectCoUrl(game.embedUrl);
+  }
+
+  res.statusCode = 200;
+  if (upstreamEmpty) {
+    res.end(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escHtml(game.title)}</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0d14;color:#f7f8fc;font-family:system-ui,sans-serif;display:grid;place-items:center;text-align:center;padding:20px}
+  .box{max-width:420px;background:#131624;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:22px}
+  h2{margin:0 0 8px;font-size:17px}
+  p{margin:0 0 16px;font-size:13px;color:#9aa0b8;line-height:1.5}
+  a{display:inline-block;background:linear-gradient(135deg,#7c5cff,#5b3df5);color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:10px 16px;border-radius:10px}
+</style></head><body><div class="box">
+  <h2>Game Archive Offline</h2>
+  <p>${escHtml(game.title)} returned an empty game file from GameMonetize's CDN. Open it on Gamevoo.online or tap Back to Games to play another game.</p>
+  <a href="${escHtml(game.webUrl)}" target="_blank" rel="noopener">Open on Gamevoo.online</a>
+</div></body></html>`);
+    return;
+  }
+
+  res.end(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="origin">
+<title>${escHtml(game.title)} | Gamevoo</title>
+<style>
+  html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden;background:#000;display:block}
+</style></head><body>
+<iframe src="${escHtml(resolvedSrc)}" allowfullscreen scrolling="no"
+  allow="autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *"></iframe>
+</body></html>`);
+}
+
 async function handler(req, res) {
   setCorsHeaders(res);
 
@@ -1241,6 +1347,10 @@ async function handler(req, res) {
   }
 
   const reqUrl = String(req.url || '/api/mcp');
+  const urlPath = reqUrl.split('?')[0].replace(/^\/+|\/+$/g, '');
+  if (req.method === 'GET' && urlPath.startsWith('embed/')) {
+    return handleEmbedRoute(urlPath.slice('embed/'.length), res);
+  }
   const queryPart = reqUrl.includes('?') ? reqUrl.split('?')[1] : '';
   const searchParams = new URLSearchParams(queryPart);
 

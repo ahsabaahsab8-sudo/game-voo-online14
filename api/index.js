@@ -1178,15 +1178,19 @@ function readBody(req) {
 }
 
 module.exports = async (req, res) => {
-  const st = getState();
   const parsedUrl = new URL(req.url || '/', 'https://gamevoo.local');
   const rawPath = decodeURIComponent(parsedUrl.pathname);
+  const clean = rawPath.replace(/^\/+|\/+$/g, '');
+  if (clean === 'api/mcp' || clean === 'mcp') {
+    return require('./mcp.js')(req, res);
+  }
+
+  const st = getState();
   const qs = Object.fromEntries(parsedUrl.searchParams.entries());
   const host = req.headers.host || 'localhost';
   const proto = req.headers['x-forwarded-proto'] || 'https';
   const baseUrl = `${proto}://${host}/`;
 
-  const clean = rawPath.replace(/^\/+|\/+$/g, '');
   const seg = clean ? clean.split('/') : [];
   if (clean === 'index.php') seg.length = 0;
 

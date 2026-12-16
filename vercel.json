@@ -2,14 +2,10 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{data/catalog.json,includes/seed_content.php,head.txt,ads.txt,api/mcp.js}"
+      "includeFiles": "{data/catalog.json,includes/seed_content.php,head.txt,ads.txt,includes/mcp_server.js}"
     }
   },
   "routes": [
-    {
-      "src": "/.well-known/(.*)",
-      "dest": "/.well-known/$1"
-    },
     {
       "src": "/assets/(.*)",
       "dest": "/assets/$1"

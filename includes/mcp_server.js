@@ -3,7 +3,9 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = fs.existsSync(path.join(process.cwd(), 'data', 'catalog.json'))
+  ? process.cwd()
+  : path.resolve(__dirname, '..');
 const SITE_ORIGIN = 'https://www.gamevoo.online';
 const WIDGET_URI = 'ui://widget/gamevoo-player.html';
 const PROTOCOL_VERSION = '2025-03-26';

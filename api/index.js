@@ -1182,7 +1182,7 @@ module.exports = async (req, res) => {
   const rawPath = decodeURIComponent(parsedUrl.pathname);
   const clean = rawPath.replace(/^\/+|\/+$/g, '');
   if (clean === 'api/mcp' || clean === 'mcp') {
-    return require('./mcp.js')(req, res);
+    return require('../includes/mcp_server.js')(req, res);
   }
 
   const st = getState();

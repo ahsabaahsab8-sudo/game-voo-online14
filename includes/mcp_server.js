@@ -9,6 +9,8 @@ const ROOT = fs.existsSync(path.join(process.cwd(), 'data', 'catalog.json'))
 const SITE_ORIGIN = 'https://www.gamevoo.online';
 const WIDGET_URI = 'ui://widget/gamevoo-player.html';
 const PROTOCOL_VERSION = '2025-03-26';
+const MIME_SKYBRIDGE = 'text/html+skybridge';
+const MIME_MCP_APP = 'text/html;profile=mcp-app';
 
 const FRAME_DOMAINS = [
   SITE_ORIGIN,
@@ -1071,8 +1073,22 @@ function buildWidgetHtml() {
 
   document.getElementById('browseAllLink').addEventListener('click', function (ev) {
     ev.preventDefault();
+    if (window.parent !== window && !window.openai) {
+      window.parent.postMessage({ jsonrpc: '2.0', id: Date.now(), method: 'ui/open-link', params: { url: '${SITE_ORIGIN}/' } }, '*');
+      return;
+    }
     openExternal('${SITE_ORIGIN}/');
   });
+
+  // Standard MCP Apps (SEP-1865 / Gemini / Claude) JSON-RPC postMessage bridge
+  var mcpPending = {};
+  var mcpInitId = null;
+  function sendMcpBridge(method, params, id) {
+    if (window.parent === window) return;
+    var msg = { jsonrpc: '2.0', method: method, params: params || {} };
+    if (id !== undefined && id !== null) msg.id = id;
+    window.parent.postMessage(msg, '*');
+  }
 
   window.addEventListener('openai:set_globals', function (ev) {
     var g = (ev && ev.detail && ev.detail.globals) || window.openai;
@@ -1081,13 +1097,52 @@ function buildWidgetHtml() {
 
   window.addEventListener('message', function (ev) {
     var d = ev && ev.data;
-    if (d && d.method === 'ui/notifications/tool-result' && d.params && d.params.structuredContent) {
+    if (!d || typeof d !== 'object') return;
+    if (d.id !== undefined && d.id === mcpInitId && !d.error) {
+      sendMcpBridge('ui/notifications/initialized', {});
+      return;
+    }
+    if (d.id !== undefined && mcpPending[d.id]) {
+      var resolve = mcpPending[d.id];
+      delete mcpPending[d.id];
+      resolve(d);
+      return;
+    }
+    if (d.method === 'ui/notifications/tool-result' && d.params && d.params.structuredContent) {
       applyPayload(d.params.structuredContent);
     }
   });
 
+  var origRunTool = runTool;
+  runTool = async function (name, args) {
+    if (!window.openai && window.parent !== window) {
+      try {
+        var reqId = Date.now() + Math.floor(Math.random() * 1000);
+        var res = await new Promise(function (resolve) {
+          mcpPending[reqId] = resolve;
+          sendMcpBridge('tools/call', { name: name, arguments: args }, reqId);
+          setTimeout(function () {
+            if (mcpPending[reqId]) { delete mcpPending[reqId]; resolve(null); }
+          }, 8000);
+        });
+        if (res && res.result && res.result.structuredContent) {
+          applyPayload(res.result.structuredContent);
+          return;
+        }
+      } catch (_) {}
+    }
+    return origRunTool(name, args);
+  };
+
   if (window.openai && window.openai.toolOutput) {
     applyPayload(window.openai.toolOutput);
+  } else if (window.parent !== window) {
+    mcpInitId = 1;
+    sendMcpBridge('ui/initialize', {
+      appInfo: { name: 'Gamevoo', version: '1.0.0' },
+      appCapabilities: {},
+      protocolVersion: '2026-01-26'
+    }, mcpInitId);
   } else {
     runTool('trending_games', { limit: 12 });
   }
@@ -1097,7 +1152,7 @@ function buildWidgetHtml() {
 </html>`;
 }
 
-function handleJsonRpcMessage(msg) {
+function handleJsonRpcMessage(msg, useMcpAppProfile = false) {
   if (!msg || typeof msg !== 'object') {
     return {
       jsonrpc: '2.0',
@@ -1106,6 +1161,7 @@ function handleJsonRpcMessage(msg) {
     };
   }
 
+  const mimeType = useMcpAppProfile ? MIME_MCP_APP : MIME_SKYBRIDGE;
   const { id, method, params } = msg;
   const isNotification = id === undefined || id === null;
 
@@ -1181,7 +1237,7 @@ function handleJsonRpcMessage(msg) {
                 name: 'Gamevoo Interactive Player',
                 description:
                   'Interactive Gamevoo game browser and inline GameMonetize iframe player widget.',
-                mimeType: 'text/html+skybridge',
+                mimeType,
                 _meta: WIDGET_META,
               },
             ],
@@ -1207,7 +1263,7 @@ function handleJsonRpcMessage(msg) {
             contents: [
               {
                 uri: WIDGET_URI,
-                mimeType: 'text/html+skybridge',
+                mimeType,
                 text: buildWidgetHtml(),
                 _meta: WIDGET_META,
               },
@@ -1353,6 +1409,14 @@ async function handler(req, res) {
   }
   const queryPart = reqUrl.includes('?') ? reqUrl.split('?')[1] : '';
   const searchParams = new URLSearchParams(queryPart);
+  const ua = String(req.headers['user-agent'] || '').toLowerCase();
+  const hostParam = String(searchParams.get('host') || '').toLowerCase();
+  const useMcpAppProfile =
+    urlPath === 'gemini-mcp' ||
+    urlPath === 'api/gemini-mcp' ||
+    hostParam === 'gemini' ||
+    hostParam === 'mcp-app' ||
+    (!ua.includes('openai') && !ua.includes('chatgpt') && (ua.includes('google') || ua.includes('gemini')));
 
   if (req.method === 'GET') {
     if (searchParams.get('preview') === '1') {
@@ -1376,7 +1440,9 @@ async function handler(req, res) {
         ok: true,
         server: 'gamevoo-online',
         protocolVersion: PROTOCOL_VERSION,
+        widgetMimeType: useMcpAppProfile ? MIME_MCP_APP : MIME_SKYBRIDGE,
         endpoint: `${SITE_ORIGIN}/api/mcp`,
+        geminiEndpoint: `${SITE_ORIGIN}/gemini-mcp`,
         totalGames: index.totalGames,
         categories: index.categories.length,
         tools: TOOLS.map((t) => t.name),
@@ -1416,7 +1482,7 @@ async function handler(req, res) {
   }
 
   if (Array.isArray(body)) {
-    const replies = body.map(handleJsonRpcMessage).filter(Boolean);
+    const replies = body.map((m) => handleJsonRpcMessage(m, useMcpAppProfile)).filter(Boolean);
     if (!replies.length) {
       res.statusCode = 202;
       res.end();
@@ -1428,7 +1494,7 @@ async function handler(req, res) {
     return;
   }
 
-  const reply = handleJsonRpcMessage(body);
+  const reply = handleJsonRpcMessage(body, useMcpAppProfile);
   if (!reply) {
     res.statusCode = 202;
     res.end();

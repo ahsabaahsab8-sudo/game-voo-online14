@@ -1181,7 +1181,7 @@ module.exports = async (req, res) => {
   const parsedUrl = new URL(req.url || '/', 'https://gamevoo.local');
   const rawPath = decodeURIComponent(parsedUrl.pathname);
   const clean = rawPath.replace(/^\/+|\/+$/g, '');
-  if (clean === 'api/mcp' || clean === 'mcp' || clean.startsWith('embed/')) {
+  if (clean === 'api/mcp' || clean === 'mcp' || clean === 'gemini-mcp' || clean === 'api/gemini-mcp' || clean.startsWith('embed/')) {
     return require('../includes/mcp_server.js')(req, res);
   }
 

@@ -4,9 +4,9 @@ const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
-const TMP_STATE = '/tmp/gamevoo_state_v4.json';
+const TMP_STATE = '/tmp/gamevoo_state_v5.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.5.0';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -76,6 +76,22 @@ function loadCatalog() {
   return RAW_CATALOG_CACHE;
 }
 
+let RAW_PREMIUM_CACHE = null;
+function loadPremium() {
+  if (RAW_PREMIUM_CACHE) return RAW_PREMIUM_CACHE;
+  try {
+    const raw = fs.readFileSync(path.join(ROOT, 'data', 'premium_games.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    RAW_PREMIUM_CACHE = {
+      sections: Array.isArray(parsed.sections) ? parsed.sections : [],
+      games: Array.isArray(parsed.games) ? parsed.games : [],
+    };
+  } catch (_) {
+    RAW_PREMIUM_CACHE = { sections: [], games: [] };
+  }
+  return RAW_PREMIUM_CACHE;
+}
+
 function parseSeedContent() {
   const sc = fs.readFileSync(path.join(ROOT, 'includes', 'seed_content.php'), 'utf8');
   const pages = [];
@@ -122,17 +138,17 @@ function buildInitialState() {
 
   const settings = {
     site_name: 'Gamevoo Online',
-    tagline: 'Play free online games instantly & read gaming insights',
+    tagline: 'Play 41,600+ free online & mobile games instantly in your browser',
     contact_email: 'contact@example.com',
     accent: '#6842ff',
     accent2: '#8668ff',
     default_theme: 'dark',
     theme_toggle: '1',
-    meta_title: 'Gamevoo Online — Play 24,800+ Free Online HTML5 Games',
-    meta_description: 'Play 24,800+ free online HTML5 games instantly on Gamevoo Online (gamevoo.online). Action, Racing, Puzzle, Shooting, Arcade & Multiplayer games—no downloads required!',
-    meta_keywords: 'gamevoo online, gamevoo, free online games, browser games, html5 games, action games, puzzle games, racing games, arcade games',
+    meta_title: 'Gamevoo Online — Play 41,600+ Free Online & Mobile HTML5 Games',
+    meta_description: 'Play 41,600+ free online games, mobile games, and browser games instantly on Gamevoo Online (gamevoo.online). Action, Racing, Puzzle, 2 Player, 3D & Premium VIP games—no downloads required!',
+    meta_keywords: 'gamevoo online, gamevoo, gamevoo games, gamevo online, online games, free online games, mobile games, browser games, html5 games, instant play games, no download games, free web games, unblocked browser games, car racing games, action games, shooting games, puzzle games, arcade games, 2 player games, multiplayer online games, 3d webgl games, casual games, girl games, boys games, simulator games, rpg games, horror games',
     footer_text: '',
-    home_about: '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into 2,400+ curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore 19 categories, discover new releases, save your favorites, and read our editorial blog packed with gaming guides and browser optimization advice.</p>',
+    home_about: '<h2>Welcome to {site_name} — 41,600+ Free Online &amp; Mobile Games</h2><p>{site_name} (<strong>gamevoo.online</strong>) is your instant-play arcade where you can jump straight into <strong>41,600+ free online games</strong> and mobile HTML5 games right in your browser—no downloads, no installs, and smooth play across desktop, tablet, and mobile.</p><p>Explore 20 classic categories plus <strong>28 Premium VIP collections</strong> featuring Action, Car Racing, Puzzles, Shooting, Simulators, RPG, Horror, Strategy, 2 Player, and .io games—updated and rotated every 15 minutes so there is always something fresh to play.</p>',
     per_page: '48',
     blog_per_page: '10',
     home_posts: '6',
@@ -234,7 +250,57 @@ function buildInitialState() {
       plays: ((idx * 137 + 42) % 980) + 25,
       featured: idx < 12 ? 1 : 0,
       status: 1,
+      is_premium: 0,
+      premium_sections: [],
       created_at: new Date(now - ((idx % 14) * 86400 + idx * 1020) * 1000).toISOString(),
+    });
+  });
+
+  const premData = loadPremium();
+  const premSectionMap = new Map();
+  const premiumSections = premData.sections.map((s) => {
+    const item = {
+      slug: String(s.slug || slugify(s.title)),
+      title: String(s.title || 'Premium'),
+      appCategory: String(s.appCategory || 'Arcade'),
+      count: 0,
+    };
+    premSectionMap.set(item.title, item);
+    return item;
+  });
+
+  premData.games.forEach((g, idx) => {
+    const title = cleanText(g.title, 120);
+    const u = String(g.url || '').trim();
+    const thumb = String(g.thumb || '').trim();
+    if (!title || !u || !thumb) return;
+    const h = urlHash(u);
+    if (usedHashes.has(h)) return;
+    usedHashes.add(h);
+    const cat = getOrCreateCat(g.category || 'Arcade');
+    const secTitles = Array.isArray(g.sections) && g.sections.length
+      ? g.sections.map((s) => String(s))
+      : ['Casual'];
+    secTitles.forEach((stTitle) => {
+      const targetSec = premSectionMap.get(stTitle);
+      if (targetSec) targetSec.count += 1;
+    });
+    games.push({
+      id: games.length + 1,
+      title,
+      slug: fastSlug(g.slug ? String(g.slug).replace(/^playhop-/, '') : title),
+      description: cleanText(g.description || '', 4000),
+      thumb,
+      banner: '',
+      url: u,
+      url_hash: h,
+      category_id: cat.id,
+      plays: Number(g.plays || ((idx * 137 + 120) % 9500) + 120),
+      featured: idx < 8 ? 1 : 0,
+      status: 1,
+      is_premium: 1,
+      premium_sections: secTitles,
+      created_at: new Date(now - ((idx % 10) * 86400 + idx * 60) * 1000).toISOString(),
     });
   });
 
@@ -262,6 +328,7 @@ function buildInitialState() {
   return {
     settings,
     categories,
+    premiumSections,
     games,
     posts,
     pages,
@@ -281,11 +348,14 @@ function buildInitialState() {
 
 let MEM_STATE = null;
 function getState() {
-  if (MEM_STATE) return MEM_STATE;
+  if (MEM_STATE && Array.isArray(MEM_STATE.premiumSections)) return MEM_STATE;
   try {
     if (fs.existsSync(TMP_STATE)) {
-      MEM_STATE = JSON.parse(fs.readFileSync(TMP_STATE, 'utf8'));
-      return MEM_STATE;
+      const parsed = JSON.parse(fs.readFileSync(TMP_STATE, 'utf8'));
+      if (parsed && Array.isArray(parsed.premiumSections)) {
+        MEM_STATE = parsed;
+        return MEM_STATE;
+      }
     }
   } catch (_) { }
   MEM_STATE = buildInitialState();
@@ -345,10 +415,94 @@ function catIcon(name) {
   return map[name] || '🎮';
 }
 
+const ROTATE_MS = 15 * 60 * 1000;
+const SITEMAP_CHUNK = 10000;
+
+function currentRotationBucket(now = Date.now()) {
+  return Math.floor(now / ROTATE_MS);
+}
+
+function gcd(a, b) {
+  while (b) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+function pickStride(n, bucket, salt = 0) {
+  if (n <= 2) return 1;
+  const primes = [1031, 1601, 2311, 3571, 4999, 6133, 7919, 9733, 11927, 13499];
+  let step = primes[((bucket >>> 0) + salt) % primes.length] % n;
+  if (step < 1) step = 1;
+  while (gcd(step, n) !== 1) step = (step + 1) % n || 1;
+  return step;
+}
+
+function rotationStart(n, bucket, salt = 0) {
+  if (n <= 1) return 0;
+  return (Math.imul((bucket >>> 0) + 1, 2654435761 ^ (salt * 1597334677)) >>> 0) % n;
+}
+
+function rotatingSlice(arr, count, bucket, salt = 0) {
+  const n = arr.length;
+  if (!n || count <= 0) return [];
+  const take = Math.min(count, n);
+  const step = pickStride(n, bucket, salt);
+  const start = rotationStart(n, bucket, salt);
+  const out = new Array(take);
+  for (let i = 0; i < take; i++) {
+    out[i] = arr[(start + i * step) % n];
+  }
+  return out;
+}
+
+function mixedRotatingSlice(baseArr, premArr, count, bucket, salt = 0) {
+  const premTarget = premArr.length ? Math.min(premArr.length, Math.floor(count / 2)) : 0;
+  const baseTarget = Math.min(baseArr.length, count - premTarget);
+  const pSlice = rotatingSlice(premArr, premTarget, bucket, salt + 101);
+  const bSlice = rotatingSlice(baseArr, baseTarget, bucket, salt + 211);
+  const out = [];
+  const maxL = Math.max(bSlice.length, pSlice.length);
+  for (let i = 0; i < maxL; i++) {
+    if (i < bSlice.length) out.push(bSlice[i]);
+    if (i < pSlice.length) out.push(pSlice[i]);
+  }
+  if (out.length < count) {
+    const need = count - out.length;
+    const extraSource = baseArr.length >= premArr.length ? baseArr : premArr;
+    const extra = rotatingSlice(extraSource, need + out.length, bucket, salt + 307);
+    const seen = new Set(out.map((x) => x.id));
+    for (let i = 0; i < extra.length && out.length < count; i++) {
+      if (!seen.has(extra[i].id)) {
+        seen.add(extra[i].id);
+        out.push(extra[i]);
+      }
+    }
+  }
+  return out.slice(0, count);
+}
+
+function premSecIcon(title) {
+  const map = {
+    'For boys': '🚀', Simulators: '🎛️', Action: '⚔️', Puzzles: '🧩',
+    Sports: '🏅', Racing: '🏎️', Economy: '💼', 'Two players': '👥',
+    Horror: '👻', Quiz: '❓', Casual: '🎯', RPG: '🛡️',
+    Arcade: '🕹️', Midcore: '🔥', Adventure: '🗺️', 'For kids': '🧸',
+    'For girls': '👑', Strategy: '♟️', Card: '🃏', Board: '🎲',
+    '.io Games': '🌐', Novels: '📖', 'Match 3': '💎', 'Bubble shooters': '🫧',
+    Educational: '🎓', New: '✨', Popular: '🌟', 'For babies': '🍼',
+  };
+  return map[title] || '⭐';
+}
+
 function gameCard(g, badge = '') {
-  const bStr = typeof badge === 'string' ? badge : '';
+  let bStr = typeof badge === 'string' ? badge : '';
+  if (!bStr && g.is_premium) bStr = 'VIP';
+  const bCls = bStr === 'Top rated' ? 'top' : bStr === 'VIP' ? 'vip' : bStr.toLowerCase();
   const bHtml = bStr
-    ? `<span class="eg-badge eg-badge-${bStr === 'Top rated' ? 'top' : bStr.toLowerCase()}">${e(bStr)}</span>`
+    ? `<span class="eg-badge eg-badge-${bCls}">${e(bStr)}</span>`
     : '';
   return (
     `<a class="card" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}">` +
@@ -407,11 +561,13 @@ function renderAd(st, slot, isGame = false) {
 }
 
 function navCategories(st) {
+  const counts = new Map();
+  for (let i = 0; i < st.games.length; i++) {
+    const g = st.games[i];
+    if (g.status === 1) counts.set(g.category_id, (counts.get(g.category_id) || 0) + 1);
+  }
   return st.categories
-    .map((c) => ({
-      ...c,
-      n: st.games.filter((g) => g.status === 1 && g.category_id === c.id).length,
-    }))
+    .map((c) => ({ ...c, n: counts.get(c.id) || 0 }))
     .filter((c) => c.n > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -436,7 +592,15 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
   const ldScripts = Array.isArray(seo.jsonLd)
     ? seo.jsonLd.map((obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/<\//g, '<\\/')}</script>`).join('\n')
     : '';
-  const totalGames = st.games.filter((g) => g.status === 1).length;
+  let totalGames = 0;
+  let premGamesCount = 0;
+  for (let i = 0; i < st.games.length; i++) {
+    const g = st.games[i];
+    if (g.status === 1) {
+      totalGames++;
+      if (g.is_premium) premGamesCount++;
+    }
+  }
 
   const sideCats = cats
     .map(
@@ -553,6 +717,7 @@ ${headExtra}
   <div class="eg-sidebar-inner">
     <div class="side-group">
       <a class="side-link" href="/"><span class="side-ico">&#127968;</span><span class="side-lbl">Home</span></a>
+      <a class="side-link" href="/premium"><span class="side-ico">&#11088;</span><span class="side-lbl">Premium</span><span class="side-cnt">${premGamesCount}</span></a>
       <button class="side-link side-btn" type="button" id="sideRecentBtn"><span class="side-ico">&#128337;</span><span class="side-lbl">Recently played</span></button>
       <a class="side-link" href="/new"><span class="side-ico">&#10024;</span><span class="side-lbl">New</span></a>
       <a class="side-link" href="/popular"><span class="side-ico">&#128293;</span><span class="side-lbl">Hot</span></a>
@@ -585,7 +750,7 @@ ${headExtra}
         <p class="muted">${e(getSet(st, 'tagline'))}</p>
       </div>
       <div><h4>Categories</h4>${footCats}</div>
-      <div><h4>Explore</h4><a href="/games">All ${totalGames.toLocaleString()} Games</a><a href="/popular">Hot Games</a><a href="/new">New Games</a><a href="/blog">Blog</a><a href="/sitemap.xml">Sitemap</a></div>
+      <div><h4>Explore</h4><a href="/games">All ${totalGames.toLocaleString()} Games</a><a href="/premium">Premium VIP (${premGamesCount.toLocaleString()})</a><a href="/popular">Hot Games</a><a href="/new">New Games</a><a href="/blog">Blog</a><a href="/sitemap.xml">Sitemap</a></div>
       <div><h4>Information</h4>${footPages}</div>
     </div>
     <div class="wrap copy">&copy; ${new Date().getFullYear()} ${e(site)}. All rights reserved. Game titles and images belong to their respective owners.</div>
@@ -613,33 +778,67 @@ ${bodyEnd}
 function renderHome(st, baseUrl) {
   const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '48'), 10) || 48));
   const homePosts = Math.max(0, Math.min(20, parseInt(getSet(st, 'home_posts', '6'), 10) || 6));
-  const pubGames = st.games
-    .filter((g) => g.status === 1)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
-  let featured = pubGames.filter((g) => g.featured === 1).slice(0, 8);
-  if (featured.length < 8) featured = pubGames.slice(0, 8);
-  const fids = new Set(featured.map((g) => g.id));
-  const latestShow = pubGames.filter((g) => !fids.has(g.id)).slice(0, Math.min(18, perPage));
-  const popular = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 12);
+  const bucket = currentRotationBucket();
+
+  const pubGames = [];
+  const baseGames = [];
+  const premGames = [];
+  const byCat = new Map();
+  for (let i = 0; i < st.games.length; i++) {
+    const g = st.games[i];
+    if (g.status !== 1) continue;
+    pubGames.push(g);
+    if (g.is_premium) premGames.push(g);
+    else baseGames.push(g);
+    let arr = byCat.get(g.category_id);
+    if (!arr) {
+      arr = [];
+      byCat.set(g.category_id, arr);
+    }
+    arr.push(g);
+  }
+
+  // Build rotating pools across all 41,600+ games (refreshed every 15 minutes)
+  const heroGames = mixedRotatingSlice(baseGames, premGames, 7, bucket, 1);
+  const featured = mixedRotatingSlice(baseGames, premGames, 8, bucket, 3);
+  const topPool = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 1500);
+  const popular = rotatingSlice(topPool, 12, bucket, 2);
+  const latestPool = [...pubGames].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 1800);
+  const latestShow = rotatingSlice(latestPool, Math.min(18, perPage), bucket, 4);
+  const premShowcase = rotatingSlice(premGames, 12, bucket, 5);
+  const exploreSlice = rotatingSlice(pubGames, 24, bucket, 7);
+
   const cats = navCategories(st);
   const byCount = [...cats].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const premSecs = Array.isArray(st.premiumSections) ? st.premiumSections : [];
+  const premPills = premSecs
+    .slice(0, 12)
+    .map((s) => `<a class="prem-chip" href="/premium/${e(s.slug)}"><span>${premSecIcon(s.title)}</span><span>${e(s.title)}</span><small>${Number(s.count || 0).toLocaleString()}</small></a>`)
+    .join('');
 
-  const heroCards = featured
+  const heroCards = heroGames
     .slice(0, 7)
     .map((g, i) => {
       const big = i === 0 || i === 5 ? ' big' : '';
       const fp = i === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
-      const badge = i === 0 ? '' : i % 2 === 1 ? '<span class="eg-badge eg-badge-top">Top rated</span>' : '<span class="eg-badge eg-badge-hot">Hot</span>';
+      const badge = g.is_premium
+        ? '<span class="eg-badge eg-badge-vip">VIP</span>'
+        : i === 0
+          ? ''
+          : i % 2 === 1
+            ? '<span class="eg-badge eg-badge-top">Top rated</span>'
+            : '<span class="eg-badge eg-badge-hot">Hot</span>';
       return `<a class="hero-card${big}" href="/game/${e(g.slug)}" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" ${fp}>${badge}<span class="hero-shade"></span><span class="hero-info"><b>${e(g.title)}</b></span></a>`;
     })
     .join('');
 
   const catSections = byCount
     .map((c, ci) => {
-      const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 12);
+      const catPool = byCat.get(c.id) || [];
+      const gs = rotatingSlice(catPool, 12, bucket, 100 + c.id);
       const adSlot = ci % 2 === 0 ? `home_cat_${(ci % 4) + 1}` : 'home_cat';
       const adHtml = renderAd(st, adSlot, false);
-      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">View all</a></div>${gameGrid(gs, 'grid-big')}</section>${adHtml}`;
+      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">View all (${c.n.toLocaleString()})</a></div>${gameGrid(gs, 'grid-big')}</section>${adHtml}`;
     })
     .join('');
 
@@ -670,22 +869,27 @@ function renderHome(st, baseUrl) {
 ${renderAd(st, 'home', false)}
 <section>
   <div class="sec-head"><h2>Trending Now</h2><a href="/popular">View more</a></div>
-  ${gameGrid(popular.slice(0, 12), 'grid-big', (_, i) => (i % 2 === 0 ? 'Hot' : 'Top rated'))}
+  ${gameGrid(popular.slice(0, 12), 'grid-big', (g, i) => (g.is_premium ? 'VIP' : i % 2 === 0 ? 'Hot' : 'Top rated'))}
+</section>
+<section>
+  <div class="sec-head"><h2>&#11088; Premium VIP Zone (${premGames.length.toLocaleString()})</h2><a href="/premium">Explore all ${premSecs.length} sections</a></div>
+  ${premPills ? `<div class="prem-chips">${premPills}<a class="prem-chip on" href="/premium">All ${premSecs.length} Sections &rsaquo;</a></div>` : ''}
+  ${gameGrid(premShowcase, 'grid-big', 'VIP')}
 </section>
 <section>
   <div class="sec-head"><h2>Featured Games</h2><a href="/games">View more</a></div>
-  ${gameGrid(featured, 'grid-big', 'Hot')}
+  ${gameGrid(featured, 'grid-big', (g) => (g.is_premium ? 'VIP' : 'Hot'))}
 </section>
 ${renderAd(st, 'home_mid', false)}
 <section>
   <div class="sec-head"><h2>New games</h2><a href="/new">View more</a></div>
-  ${gameGrid(latestShow.slice(0, 18), 'grid-big', 'New')}
+  ${gameGrid(latestShow.slice(0, 18), 'grid-big', (g) => (g.is_premium ? 'VIP' : 'New'))}
 </section>
 ${renderAd(st, 'home_cat', false)}
 ${catSections}
 <section>
   <div class="sec-head"><h2>Explore All Games</h2><a href="/games">View all ${pubGames.length.toLocaleString()}</a></div>
-  <div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=new" data-page="1" data-has-more="1">${pubGames.slice(0, 24).map((g) => gameCard(g)).join('')}</div>
+  <div class="grid grid-big" id="infiniteGrid" data-api="/api/games?sort=rotate&amp;b=${bucket}" data-page="1" data-has-more="1">${exploreSlice.map((g) => gameCard(g)).join('')}</div>
   <div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More Games</button></div>
 </section>
 ${postsHtml}
@@ -694,14 +898,14 @@ ${renderAd(st, 'home_bottom', false)}
   const site = getSet(st, 'site_name', 'Gamevoo Online');
   const homeSeo = {
     canonical: baseUrl,
-    description: `Play ${pubGames.length.toLocaleString()}+ free online HTML5 games instantly on ${site} (gamevoo.online). Action, Racing, Puzzle, Shooting, Arcade & Multiplayer games—no downloads required!`,
-    image: featured[0] ? assetUrl(featured[0].thumb) : baseUrl.replace(/\/$/, '') + '/assets/img/post-1.jpg',
+    description: `Play ${pubGames.length.toLocaleString()}+ free online HTML5 & mobile games instantly on ${site} (gamevoo.online). ${premSecs.length} Premium VIP sections + 20 categories — no downloads required!`,
+    image: heroGames[0] ? assetUrl(heroGames[0].thumb) : baseUrl.replace(/\/$/, '') + '/assets/img/post-1.jpg',
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: site,
-        alternateName: ['Gamevoo', 'Gamevoo Online', 'gamevoo.online'],
+        alternateName: ['Gamevoo', 'Gamevoo Online', 'Gamevoo Games', 'Gamevo Online', 'gamevoo.online'],
         url: baseUrl,
         potentialAction: {
           '@type': 'SearchAction',
@@ -716,9 +920,125 @@ ${renderAd(st, 'home_bottom', false)}
         url: baseUrl,
         logo: baseUrl.replace(/\/$/, '') + '/assets/img/favicon.svg',
       },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: `${site} — ${pubGames.length.toLocaleString()}+ Free Online Games`,
+        description: `Browse ${pubGames.length.toLocaleString()}+ free online games including ${premGames.length.toLocaleString()}+ Premium VIP games across ${premSecs.length} sub-sections and ${cats.length} main categories.`,
+        url: baseUrl,
+        numberOfItems: pubGames.length,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: `How many free online games are on ${site}?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `${site} hosts over ${pubGames.length.toLocaleString()} free HTML5 browser and mobile games, including ${premGames.length.toLocaleString()}+ Premium VIP titles across ${premSecs.length} curated sections.`,
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'Do I need to download or install anything to play Gamevoo games?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'No. Every game on Gamevoo.online runs directly in your desktop or mobile web browser with zero downloads or sign-up required.',
+            },
+          },
+        ],
+      },
     ],
   };
-  return renderLayout(st, body, `${site} — Play ${pubGames.length.toLocaleString()}+ Free Online HTML5 Games`, '', baseUrl, false, homeSeo);
+  return renderLayout(st, body, `${site} — Play ${pubGames.length.toLocaleString()}+ Free Online & Mobile Games`, '', baseUrl, false, homeSeo);
+}
+
+function renderPremium(st, baseUrl, sectionSlug = '', pageNum = 1) {
+  const secs = Array.isArray(st.premiumSections) ? st.premiumSections : [];
+  const bucket = currentRotationBucket();
+  const premGames = st.games.filter((g) => g.status === 1 && g.is_premium);
+  const bySec = new Map();
+  secs.forEach((s) => bySec.set(s.title, []));
+  for (let i = 0; i < premGames.length; i++) {
+    const g = premGames[i];
+    const gs = Array.isArray(g.premium_sections) ? g.premium_sections : [];
+    for (let j = 0; j < gs.length; j++) {
+      const list = bySec.get(gs[j]);
+      if (list) list.push(g);
+    }
+  }
+
+  const activeSec = sectionSlug ? secs.find((s) => s.slug === sectionSlug) : null;
+  if (sectionSlug && !activeSec) return null;
+
+  const chips = [
+    `<a class="prem-chip${!activeSec ? ' on' : ''}" href="/premium"><span>&#11088;</span><span>All VIP</span><small>${premGames.length.toLocaleString()}</small></a>`,
+    ...secs.map((s) => {
+      const cnt = (bySec.get(s.title) || []).length;
+      const isOn = activeSec && activeSec.slug === s.slug ? ' on' : '';
+      return `<a class="prem-chip${isOn}" href="/premium/${e(s.slug)}"><span>${premSecIcon(s.title)}</span><span>${e(s.title)}</span><small>${cnt.toLocaleString()}</small></a>`;
+    }),
+  ].join('');
+
+  const site = getSet(st, 'site_name', 'Gamevoo Online');
+  if (activeSec) {
+    const secGames = (bySec.get(activeSec.title) || []).sort((a, b) => b.plays - a.plays || b.id - a.id);
+    const perPage = 36;
+    const chunk = secGames.slice((pageNum - 1) * perPage, pageNum * perPage);
+    const hasMore = pageNum * perPage < secGames.length ? '1' : '0';
+    const body = `
+<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/premium">Premium</a> &rsaquo; <span>${e(activeSec.title)}</span></nav>
+<section class="prem-hero">
+  <div>
+    <span class="prem-pill">&#11088; Premium VIP Section</span>
+    <h1>${premSecIcon(activeSec.title)} ${e(activeSec.title)} Games (${secGames.length.toLocaleString()})</h1>
+    <p>Curated VIP ${e(activeSec.title)} HTML5 &amp; mobile browser games — instant play with zero downloads on ${e(site)}.</p>
+  </div>
+  <a class="btn-sm" href="/premium">&#8592; All ${secs.length} VIP Sections</a>
+</section>
+<div class="prem-chips">${chips}</div>
+${renderAd(st, 'home', false)}
+<div class="grid grid-big" id="infiniteGrid" data-api="/api/games?premium=1&amp;section=${e(activeSec.slug)}" data-page="${pageNum}" data-has-more="${hasMore}">${chunk.map((g) => gameCard(g, 'VIP')).join('')}</div>
+${hasMore === '1' ? '<div class="load-more-wrap"><button type="button" class="btn-play" id="loadMoreBtn">Load More VIP Games</button></div>' : ''}
+${renderAd(st, 'listing_bottom', false)}`;
+    return renderLayout(st, body, `${activeSec.title} Premium Games (${secGames.length.toLocaleString()}) | ${site}`, '', baseUrl, false, {
+      canonical: `${baseUrl}premium/${activeSec.slug}`,
+      description: `Play ${secGames.length.toLocaleString()} free VIP ${activeSec.title} online & mobile games on ${site}. No download needed.`,
+      image: chunk[0] ? assetUrl(chunk[0].thumb) : '',
+    });
+  }
+
+  const sectionsHtml = secs
+    .map((s, si) => {
+      const list = bySec.get(s.title) || [];
+      if (!list.length) return '';
+      const preview = rotatingSlice(list, 12, bucket, 500 + si);
+      const adHtml = si % 4 === 1 ? renderAd(st, 'home_mid', false) : '';
+      return `<section><div class="sec-head"><h2>${premSecIcon(s.title)} ${e(s.title)} <small class="muted">(${list.length.toLocaleString()})</small></h2><a href="/premium/${e(s.slug)}">View all ${list.length.toLocaleString()}</a></div>${gameGrid(preview, 'grid-big', 'VIP')}</section>${adHtml}`;
+    })
+    .join('');
+
+  const body = `
+<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Premium VIP Zone</span></nav>
+<section class="prem-hero">
+  <div>
+    <span class="prem-pill">&#11088; Premium VIP Collection</span>
+    <h1>Premium Online Games (${premGames.length.toLocaleString()})</h1>
+    <p>Explore ${premGames.length.toLocaleString()} exclusive VIP HTML5 &amp; mobile games across ${secs.length} hand-organized sub-sections, rotating dynamically every 15 minutes.</p>
+  </div>
+  <a class="btn-play" href="/games">All ${(st.games.filter((g) => g.status === 1).length).toLocaleString()} Games</a>
+</section>
+<div class="prem-chips">${chips}</div>
+${renderAd(st, 'home', false)}
+${sectionsHtml}
+${renderAd(st, 'listing_bottom', false)}`;
+  return renderLayout(st, body, `Premium VIP Games (${premGames.length.toLocaleString()}) — ${secs.length} Sections | ${site}`, '', baseUrl, false, {
+    canonical: `${baseUrl}premium`,
+    description: `Browse ${premGames.length.toLocaleString()} Premium VIP online HTML5 & mobile games across ${secs.length} categories including Boys, Girls, Action, Puzzles, Racing, Simulators & Two Players on ${site}.`,
+    image: premGames[0] ? assetUrl(premGames[0].thumb) : '',
+  });
 }
 
 function signToken(ts) {
@@ -1461,7 +1781,9 @@ module.exports = async (req, res) => {
   }
 
   if (!seg.length) {
-    return send(res, renderHome(st, baseUrl));
+    return send(res, renderHome(st, baseUrl), 200, 'text/html; charset=utf-8', {
+      'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=30',
+    });
   }
 
   if (seg[0] === 'adminpannel' && seg.length === 1) {
@@ -1481,8 +1803,18 @@ module.exports = async (req, res) => {
     const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
     const sort = String(qs.sort || 'new');
     const catSlug = String(qs.cat || '').trim();
+    const secSlug = String(qs.section || '').trim();
+    const onlyPrem = qs.premium === '1' || qs.premium === 'true';
     const qStr = String(qs.q || '').trim().toLowerCase();
     let list = st.games.filter((g) => g.status === 1);
+    if (onlyPrem || secSlug) {
+      list = list.filter((g) => g.is_premium);
+    }
+    if (secSlug) {
+      const secs = Array.isArray(st.premiumSections) ? st.premiumSections : [];
+      const secObj = secs.find((s) => s.slug === secSlug);
+      list = secObj ? list.filter((g) => Array.isArray(g.premium_sections) && g.premium_sections.includes(secObj.title)) : [];
+    }
     if (catSlug) {
       const c = st.categories.find((x) => x.slug === catSlug);
       list = c ? list.filter((g) => g.category_id === c.id) : [];
@@ -1490,14 +1822,29 @@ module.exports = async (req, res) => {
     if (qStr) {
       list = list.filter((g) => g.title.toLowerCase().includes(qStr));
     }
-    if (sort === 'popular') list.sort((a, b) => b.plays - a.plays || b.id - a.id);
-    else if (sort === 'id') list.sort((a, b) => b.id - a.id);
-    else list.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
     const start = (pageNum - 1) * perPage;
-    const chunk = list.slice(start, start + perPage).map((g) => ({
+    let sliceList;
+    if (sort === 'rotate' && list.length > 0) {
+      const bVal = /^\d+$/.test(String(qs.b || '')) ? parseInt(qs.b, 10) : currentRotationBucket();
+      const n = list.length;
+      const step = pickStride(n, bVal, 7);
+      const offset = rotationStart(n, bVal, 7);
+      const end = Math.min(n, start + perPage);
+      sliceList = [];
+      for (let idx = start; idx < end; idx++) {
+        sliceList.push(list[(offset + idx * step) % n]);
+      }
+    } else {
+      if (sort === 'popular') list.sort((a, b) => b.plays - a.plays || b.id - a.id);
+      else if (sort === 'id') list.sort((a, b) => b.id - a.id);
+      else list.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+      sliceList = list.slice(start, start + perPage);
+    }
+    const chunk = sliceList.map((g) => ({
       slug: g.slug,
       title: g.title,
       thumb: assetUrl(g.thumb),
+      vip: g.is_premium ? 1 : 0,
     }));
     return send(res, JSON.stringify({ items: chunk, hasMore: start + perPage < list.length, total: list.length }), 200, 'application/json; charset=utf-8');
   }
@@ -1539,6 +1886,17 @@ module.exports = async (req, res) => {
       canonical: `${baseUrl}new`,
       description: `Discover newly added free HTML5 browser games on ${getSet(st, 'site_name')}.`,
     }));
+  }
+
+  if (seg[0] === 'premium' && seg.length <= 2) {
+    const secSlug = seg.length === 2 ? seg[1] : '';
+    const pageNum = Math.max(1, parseInt(qs.page || '1', 10) || 1);
+    const html = renderPremium(st, baseUrl, secSlug, pageNum);
+    if (html) {
+      return send(res, html, 200, 'text/html; charset=utf-8', !secSlug ? {
+        'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=30',
+      } : {});
+    }
   }
 
   if (seg[0] === 'category' && seg.length === 2) {
@@ -1699,19 +2057,45 @@ ${renderAd(st, 'game_related', true)}`;
   }
 
   if (clean === 'sitemap.xml') {
+    const activeCount = st.games.reduce((n, g) => n + (g.status === 1 ? 1 : 0), 0);
+    const gameChunks = Math.max(1, Math.ceil(activeCount / SITEMAP_CHUNK));
+    const entries = [`<sitemap><loc>${e(baseUrl)}sitemap-main.xml</loc></sitemap>`];
+    for (let i = 1; i <= gameChunks; i++) {
+      entries.push(`<sitemap><loc>${e(baseUrl)}sitemap-games-${i}.xml</loc></sitemap>`);
+    }
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join('')}</sitemapindex>`;
+    return send(res, xml, 200, 'application/xml; charset=utf-8');
+  }
+
+  if (clean === 'sitemap-main.xml') {
     const urls = [
-      { loc: baseUrl, p: '1.0', f: 'daily' },
+      { loc: baseUrl, p: '1.0', f: 'hourly' },
       { loc: `${baseUrl}games`, p: '0.9', f: 'daily' },
+      { loc: `${baseUrl}premium`, p: '0.9', f: 'hourly' },
       { loc: `${baseUrl}popular`, p: '0.9', f: 'daily' },
       { loc: `${baseUrl}new`, p: '0.9', f: 'daily' },
       { loc: `${baseUrl}blog`, p: '0.8', f: 'weekly' },
     ];
     st.categories.forEach((c) => urls.push({ loc: `${baseUrl}category/${c.slug}`, p: '0.8', f: 'daily' }));
+    (Array.isArray(st.premiumSections) ? st.premiumSections : []).forEach((s) =>
+      urls.push({ loc: `${baseUrl}premium/${s.slug}`, p: '0.8', f: 'daily' })
+    );
     st.posts.filter((p) => p.status === 1).forEach((p) => urls.push({ loc: `${baseUrl}blog/${p.slug}`, p: '0.7', f: 'monthly' }));
     st.pages.forEach((p) => urls.push({ loc: `${baseUrl}${p.slug}`, p: '0.5', f: 'monthly' }));
-    st.games.filter((g) => g.status === 1).forEach((g) => urls.push({ loc: `${baseUrl}game/${g.slug}`, p: '0.7', f: 'weekly' }));
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${e(u.loc)}</loc><changefreq>${u.f}</changefreq><priority>${u.p}</priority></url>`).join('')}</urlset>`;
     return send(res, xml, 200, 'application/xml; charset=utf-8');
+  }
+
+  const smGameMatch = /^sitemap-games-(\d+)\.xml$/.exec(clean);
+  if (smGameMatch) {
+    const idx = Math.max(1, parseInt(smGameMatch[1], 10) || 1);
+    const active = st.games.filter((g) => g.status === 1);
+    const start = (idx - 1) * SITEMAP_CHUNK;
+    const chunk = active.slice(start, start + SITEMAP_CHUNK);
+    if (chunk.length) {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${chunk.map((g) => `<url><loc>${e(`${baseUrl}game/${g.slug}`)}</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`).join('')}</urlset>`;
+      return send(res, xml, 200, 'application/xml; charset=utf-8');
+    }
   }
 
   return send(res, renderLayout(st, '<div class="empty big404"><h1>404</h1><p>Sorry, we could not find that page.</p><p><a class="btn-play" href="/">Back to home</a> <a class="btn-sm" href="/games">Browse games</a></p></div>', `Page not found | ${getSet(st, 'site_name')}`, '', baseUrl), 404);

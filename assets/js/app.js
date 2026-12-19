@@ -191,7 +191,7 @@
     });
   }
 
-  // Infinite scroll & Load More for all 24,895 games
+  // Infinite scroll & Load More for all 41,600+ games
   var infGrid = d.getElementById('infiniteGrid');
   var loadMoreBtn = d.getElementById('loadMoreBtn');
   if (infGrid) {
@@ -218,7 +218,8 @@
               a.setAttribute('data-slug', g.slug);
               a.setAttribute('data-title', g.title);
               a.setAttribute('data-thumb', g.thumb);
-              a.innerHTML = '<span class="card-img"><img loading="lazy" decoding="async" width="512" height="288" src="' + esc(g.thumb) + '" alt="' + esc(g.title) + '"><span class="card-shade"></span><span class="card-title">' + esc(g.title) + '</span><span class="card-play">&#9654;</span></span>';
+              var badge = g.vip ? '<span class="eg-badge eg-badge-vip">VIP</span>' : '';
+              a.innerHTML = '<span class="card-img"><img loading="lazy" decoding="async" width="512" height="288" src="' + esc(g.thumb) + '" alt="' + esc(g.title) + '">' + badge + '<span class="card-shade"></span><span class="card-title">' + esc(g.title) + '</span><span class="card-play">&#9654;</span></span>';
               frag.appendChild(a);
             });
             infGrid.appendChild(frag);
@@ -316,14 +317,17 @@
   if (p && play) {
     var cover = p.querySelector('.cover');
     function start() {
+      var src = p.getAttribute('data-src') || '';
       var f = d.createElement('iframe');
-      f.src = p.getAttribute('data-src');
+      f.src = src;
       f.id = 'gameFrame';
       f.title = d.title;
       f.setAttribute('allow', 'autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *; midi *; xr-spatial-tracking *');
       f.setAttribute('allowfullscreen', '');
       f.setAttribute('scrolling', 'no');
-      f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
+      if (!/playhop\.com/i.test(src)) {
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
+      }
       if (cover) cover.style.display = 'none';
       var old = p.querySelector('iframe');
       if (old) old.remove();

@@ -6,7 +6,7 @@ const querystring = require('querystring');
 const ROOT = process.cwd();
 const TMP_STATE = '/tmp/gamevoo_state_v5.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -1930,21 +1930,29 @@ module.exports = async (req, res) => {
       const bgImg = assetUrl(g.banner || g.thumb);
       const sideGames = related.slice(0, 14).map((r, i) => gameCard(r, i < 6 ? (i % 2 === 0 ? 'Hot' : 'Top rated') : 'New')).join('');
       const bottomGames = gameGrid(related.slice(14, 26), 'grid-sm', (_, i) => (i % 3 === 0 ? 'Hot' : i % 3 === 1 ? 'Top rated' : ''));
+      const gSrc = frameSrc(g, st);
+      const isTopVip = Boolean(g.is_premium && /playhop\.com/i.test(gSrc));
+      const noPopCls = isTopVip ? ' no-pop' : '';
+      const playCtrl = isTopVip
+        ? `<a class="btn-play no-pop" id="playBtn" href="${e(gSrc)}" target="_blank" rel="noopener">&#9654; Play Now</a>
+          <small>&#11088; VIP Game &middot; Free &amp; No download &middot; Opens full game</small>`
+        : `<button type="button" class="btn-play" id="playBtn">&#9654; Play Now</button>
+          <small>Free &middot; No download &middot; Plays in your browser</small>`;
+      const vipBadge = g.is_premium ? `<a class="eg-badge eg-badge-vip" href="/premium" style="position:static;display:inline-block;vertical-align:middle;margin-right:6px">VIP</a>` : '';
       const body = `
 <div class="game-layout eg-player-layout">
   <div class="game-main">
-    <div class="player" id="player" data-src="${e(frameSrc(g, st))}">
+    <div class="player" id="player" data-src="${e(gSrc)}" data-launch="${isTopVip ? 'top' : 'frame'}">
       <div class="cover" style="background-image:url('${e(bgImg)}')">
         <div class="cover-in">
           <img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" width="200" height="150">
-          <button type="button" class="btn-play" id="playBtn">&#9654; Play Now</button>
-          <small>Free &middot; No download &middot; Plays in your browser</small>
+          ${playCtrl}
         </div>
       </div>
     </div>
     <div class="player-bar" data-slug="${e(g.slug)}" data-title="${e(g.title)}" data-thumb="${e(assetUrl(g.thumb))}">
       <div class="player-title-wrap">
-        <h1 class="player-title">${e(g.title)}</h1>
+        <h1 class="player-title">${vipBadge}${e(g.title)}</h1>
         <span class="muted small">&middot; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a> &middot; &#127918; ${e(fmtNum(g.plays))} plays</span>
       </div>
       <span class="player-actions">
@@ -1952,8 +1960,8 @@ module.exports = async (req, res) => {
         <button type="button" class="btn-sm" id="dislikeGame" title="Dislike">&#128078;</button>
         <button type="button" class="btn-sm" id="addFavoritesGame" title="Add to Favorites">&#10084; Favorite</button>
         <button type="button" class="btn-sm" id="expandBtn" title="Theater Mode">&#8690;</button>
-        <button type="button" class="btn-sm" id="reloadBtn" title="Reload">&#8635;</button>
-        <button type="button" class="btn-sm" id="fsBtn" title="Fullscreen">&#9974;</button>
+        <button type="button" class="btn-sm${noPopCls}" id="reloadBtn" title="${isTopVip ? 'Launch Game' : 'Reload'}">&#8635;</button>
+        <button type="button" class="btn-sm${noPopCls}" id="fsBtn" title="${isTopVip ? 'Open Fullscreen Tab' : 'Fullscreen'}">&#9974;</button>
       </span>
     </div>
     ${renderAd(st, 'game_top', true)}

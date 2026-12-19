@@ -316,8 +316,15 @@
 
   if (p && play) {
     var cover = p.querySelector('.cover');
+    var launchMode = p.getAttribute('data-launch') || 'frame';
+    var isTopLaunch = launchMode === 'top' || /playhop\.com/i.test(p.getAttribute('data-src') || '');
     function start() {
       var src = p.getAttribute('data-src') || '';
+      if (!src) return;
+      if (isTopLaunch) {
+        window.open(src, '_blank', 'noopener');
+        return;
+      }
       var f = d.createElement('iframe');
       f.src = src;
       f.id = 'gameFrame';
@@ -325,20 +332,25 @@
       f.setAttribute('allow', 'autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *; midi *; xr-spatial-tracking *');
       f.setAttribute('allowfullscreen', '');
       f.setAttribute('scrolling', 'no');
-      if (!/playhop\.com/i.test(src)) {
-        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
-      }
+      f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
       if (cover) cover.style.display = 'none';
       var old = p.querySelector('iframe');
       if (old) old.remove();
       p.appendChild(f);
       f.focus();
     }
-    play.addEventListener('click', start);
+    if (play.tagName !== 'A') {
+      play.addEventListener('click', start);
+    }
     var rb = d.getElementById('reloadBtn');
-    if (rb) rb.addEventListener('click', function () { var f = p.querySelector('iframe'); if (f) f.src = f.src; else start(); });
+    if (rb) rb.addEventListener('click', function () {
+      if (isTopLaunch) { start(); return; }
+      var f = p.querySelector('iframe');
+      if (f) f.src = f.src; else start();
+    });
     var fb = d.getElementById('fsBtn');
     if (fb) fb.addEventListener('click', function () {
+      if (isTopLaunch) { start(); return; }
       if (!p.querySelector('iframe')) start();
       var el = p;
       if (d.fullscreenElement || p.classList.contains('pseudo-fs')) {

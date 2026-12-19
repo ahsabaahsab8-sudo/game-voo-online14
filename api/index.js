@@ -1,12 +1,14 @@
 const crypto = require('crypto');
 const fs = require('fs');
+const https = require('https');
 const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
 const TMP_STATE = '/tmp/gamevoo_state_v5.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
+const VIP_SRC_CACHE = new Map();
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -403,6 +405,70 @@ function frameSrc(g, st) {
     }
   }
   return u;
+}
+
+function vipAppId(g) {
+  if (!g || !g.is_premium) return 0;
+  if (g.vip_id) return Number(g.vip_id) || 0;
+  const m = /-(\d+)$/.exec(String(g.url || '').trim());
+  return m ? parseInt(m[1], 10) || 0 : 0;
+}
+
+function buildVipIframeUrl(rawUrl, appId, originUrl = 'https://www.gamevoo.online', deviceType = 'desktop') {
+  const cleanOrigin = String(originUrl || 'https://www.gamevoo.online').replace(/\/+$/, '');
+  const sep = rawUrl.includes('?') ? '&' : '?';
+  return `${rawUrl}${sep}sdk=${encodeURIComponent('/sdk/_/v2.js')}#origin=${encodeURIComponent(cleanOrigin)}&app-id=${appId}&device-type=${deviceType}`;
+}
+
+function resolveVipFrameUrl(appId) {
+  const idNum = Number(appId) || 0;
+  if (!idNum) return Promise.resolve('');
+  if (VIP_SRC_CACHE.has(idNum)) return Promise.resolve(VIP_SRC_CACHE.get(idNum));
+  return new Promise((resolve) => {
+    const payload = JSON.stringify({ appID: idNum, format: 'app' });
+    const req = https.request(
+      {
+        hostname: 'playhop.com',
+        port: 443,
+        path: '/api/catalogue/v2/get_game?lang=en',
+        method: 'POST',
+        family: 4,
+        timeout: 2600,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          Origin: 'https://playhop.com',
+          Referer: 'https://playhop.com/',
+        },
+      },
+      (r) => {
+        let raw = '';
+        r.on('data', (c) => {
+          raw += c;
+          if (raw.length > 500000) req.destroy();
+        });
+        r.on('end', () => {
+          try {
+            const j = JSON.parse(raw);
+            const u = j && j.game && typeof j.game.url === 'string' ? j.game.url.trim() : '';
+            if (/^https:\/\//i.test(u)) {
+              if (VIP_SRC_CACHE.size > 4000) VIP_SRC_CACHE.clear();
+              VIP_SRC_CACHE.set(idNum, u);
+              return resolve(u);
+            }
+          } catch (_) { }
+          resolve('');
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      resolve('');
+    });
+    req.on('error', () => resolve(''));
+    req.write(payload);
+    req.end();
+  });
 }
 
 function catIcon(name) {
@@ -1849,6 +1915,16 @@ module.exports = async (req, res) => {
     return send(res, JSON.stringify({ items: chunk, hasMore: start + perPage < list.length, total: list.length }), 200, 'application/json; charset=utf-8');
   }
 
+  if (seg[0] === 'api' && seg[1] === 'vip-src' && seg.length === 2) {
+    const appId = parseInt(qs.id || '0', 10) || 0;
+    const rawUrl = appId ? await resolveVipFrameUrl(appId) : '';
+    const dev = qs.mobile === '1' ? 'mobile' : 'desktop';
+    const src = rawUrl ? buildVipIframeUrl(rawUrl, appId, baseUrl, dev) : '';
+    return send(res, JSON.stringify({ ok: Boolean(src), src }), 200, 'application/json; charset=utf-8', {
+      'Cache-Control': 'public, max-age=300, s-maxage=300',
+    });
+  }
+
   if (seg[0] === 'games' && seg.length === 1) {
     const perPage = 36;
     const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
@@ -1930,23 +2006,23 @@ module.exports = async (req, res) => {
       const bgImg = assetUrl(g.banner || g.thumb);
       const sideGames = related.slice(0, 14).map((r, i) => gameCard(r, i < 6 ? (i % 2 === 0 ? 'Hot' : 'Top rated') : 'New')).join('');
       const bottomGames = gameGrid(related.slice(14, 26), 'grid-sm', (_, i) => (i % 3 === 0 ? 'Hot' : i % 3 === 1 ? 'Top rated' : ''));
-      const gSrc = frameSrc(g, st);
-      const isTopVip = Boolean(g.is_premium && /playhop\.com/i.test(gSrc));
-      const noPopCls = isTopVip ? ' no-pop' : '';
-      const playCtrl = isTopVip
-        ? `<a class="btn-play no-pop" id="playBtn" href="${e(gSrc)}" target="_blank" rel="noopener">&#9654; Play Now</a>
-          <small>&#11088; VIP Game &middot; Free &amp; No download &middot; Opens full game</small>`
-        : `<button type="button" class="btn-play" id="playBtn">&#9654; Play Now</button>
-          <small>Free &middot; No download &middot; Plays in your browser</small>`;
+      const appId = vipAppId(g);
+      let gSrc = frameSrc(g, st);
+      if (g.is_premium && appId) {
+        const rawCdn = await resolveVipFrameUrl(appId);
+        const isMobUa = /Mobi|Android|iPhone|iPad/i.test(String(req.headers['user-agent'] || ''));
+        gSrc = rawCdn ? buildVipIframeUrl(rawCdn, appId, baseUrl, isMobUa ? 'mobile' : 'desktop') : '';
+      }
       const vipBadge = g.is_premium ? `<a class="eg-badge eg-badge-vip" href="/premium" style="position:static;display:inline-block;vertical-align:middle;margin-right:6px">VIP</a>` : '';
       const body = `
 <div class="game-layout eg-player-layout">
   <div class="game-main">
-    <div class="player" id="player" data-src="${e(gSrc)}" data-launch="${isTopVip ? 'top' : 'frame'}">
+    <div class="player" id="player" data-src="${e(gSrc)}" data-vip-id="${e(appId || '')}" data-launch="frame">
       <div class="cover" style="background-image:url('${e(bgImg)}')">
         <div class="cover-in">
           <img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" width="200" height="150">
-          ${playCtrl}
+          <button type="button" class="btn-play" id="playBtn">&#9654; Play Now</button>
+          <small>${g.is_premium ? '&#11088; VIP Game &middot; ' : ''}Free &middot; No download &middot; Plays in your browser</small>
         </div>
       </div>
     </div>
@@ -1960,8 +2036,8 @@ module.exports = async (req, res) => {
         <button type="button" class="btn-sm" id="dislikeGame" title="Dislike">&#128078;</button>
         <button type="button" class="btn-sm" id="addFavoritesGame" title="Add to Favorites">&#10084; Favorite</button>
         <button type="button" class="btn-sm" id="expandBtn" title="Theater Mode">&#8690;</button>
-        <button type="button" class="btn-sm${noPopCls}" id="reloadBtn" title="${isTopVip ? 'Launch Game' : 'Reload'}">&#8635;</button>
-        <button type="button" class="btn-sm${noPopCls}" id="fsBtn" title="${isTopVip ? 'Open Fullscreen Tab' : 'Fullscreen'}">&#9974;</button>
+        <button type="button" class="btn-sm" id="reloadBtn" title="Reload">&#8635;</button>
+        <button type="button" class="btn-sm" id="fsBtn" title="Fullscreen">&#9974;</button>
       </span>
     </div>
     ${renderAd(st, 'game_top', true)}

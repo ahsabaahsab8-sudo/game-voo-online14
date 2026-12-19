@@ -7,7 +7,7 @@ const querystring = require('querystring');
 const ROOT = process.cwd();
 const TMP_STATE = '/tmp/gamevoo_state_v5.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const VIP_SRC_CACHE = new Map();
 
 function e(s) {

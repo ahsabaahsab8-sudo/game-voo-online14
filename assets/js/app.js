@@ -323,6 +323,15 @@
       if (bridgeReady) return;
       bridgeReady = true;
       var isMob = window.innerWidth <= 900 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      function readStore(key, fallback) {
+        try {
+          var v = localStorage.getItem(key);
+          return v ? JSON.parse(v) : fallback;
+        } catch (_) { return fallback; }
+      }
+      function writeStore(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+      }
       window.addEventListener('message', function (ev) {
         var f = p.querySelector('iframe');
         if (!f || !f.contentWindow || ev.source !== f.contentWindow) return;
@@ -334,26 +343,57 @@
           }
           return;
         }
-        if (!raw || typeof raw !== 'object' || raw.source !== 'YandexGamesSDK' || !raw.messageId) return;
-        var t = raw.type, act = raw.action, data = {};
+        if (!raw || typeof raw !== 'object' || raw.source !== 'YandexGamesSDK') return;
+        var t = raw.type, act = raw.action, reqData = raw.data || {}, data = {};
+        var lsKey = 'gvo_ls_' + String(activeAppId || '0');
+        if (t === 'local-storage') {
+          var lsMap = readStore(lsKey, {});
+          if (act === 'get-all') {
+            f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'local-storage', action: 'get-all', data: lsMap }, '*');
+          } else if (act === 'set' && reqData.key != null) {
+            lsMap[String(reqData.key)] = String(reqData.value == null ? '' : reqData.value);
+            writeStore(lsKey, lsMap);
+          } else if (act === 'del' && reqData.key != null) {
+            delete lsMap[String(reqData.key)];
+            writeStore(lsKey, lsMap);
+          } else if (act === 'clear') {
+            writeStore(lsKey, {});
+          } else if (act === 'backup' && reqData && typeof reqData === 'object') {
+            writeStore(lsKey, reqData);
+          }
+          if (!raw.messageId) return;
+        }
+        if (!raw.messageId) return;
         if (t === 'environment' && act === 'get') {
           data = {
+            APP_VERSION: '2.0.0',
             app: { id: String(activeAppId || '') },
             browser: { lang: 'en' },
             i18n: { lang: 'en', tld: 'com' },
-            payload: '',
-            APP_VERSION: '2.0.0',
-            isYandexApp: false
+            isStickyBannerEnabled: false,
+            isWorldWide: true,
+            isYandexApp: false,
+            isTelegram: false,
+            data: {},
+            params: { payload: '' },
+            request: {},
+            serviceName: 'playhop',
+            moneyCodeSymbol: 'HOP'
           };
         } else if (t === 'options' && act === 'get') {
           data = {
             deviceType: isMob ? 'mobile' : 'desktop',
             hasAuth: false,
             features: { LoadingAPI: true, GameplayAPI: true },
-            signed: false
+            signed: false,
+            advBlocks: { fullscreen: 'R-I-320442-1', fullscreen_landscape: 'R-I-320442-1' },
+            screen: { fullscreen: false, orientation: { value: null, lock: true } },
+            adv: {}
           };
         } else if (t === 'guard') {
           data = { result: true };
+        } else if (t === 'varioqub') {
+          data = {};
         } else if (t === 'auth') {
           data = { hasAuth: false };
         } else if (t === 'player' && act === 'fetch') {
@@ -367,6 +407,46 @@
             },
             signature: ''
           };
+        } else if (t === 'fetch') {
+          var fUrl = String(reqData.url || '');
+          var fOpts = reqData.options || {};
+          var isPost = String(fOpts.method || 'GET').toUpperCase() === 'POST';
+          var pDataKey = 'gvo_pdata_' + String(activeAppId || '0');
+          var pStatsKey = 'gvo_pstats_' + String(activeAppId || '0');
+          if (/\/data(?:-signed)?(?:\?|$)/i.test(fUrl)) {
+            if (isPost && fOpts.body) {
+              try { writeStore(pDataKey, JSON.parse(fOpts.body)); } catch (_) {}
+              data = { result: { ok: true } };
+            } else {
+              data = { result: readStore(pDataKey, {}) };
+            }
+          } else if (/\/stats(?:-signed)?(?:\?|$)/i.test(fUrl)) {
+            if (isPost && fOpts.body) {
+              try {
+                var bodyObj = JSON.parse(fOpts.body);
+                if (bodyObj && bodyObj.stats) writeStore(pStatsKey, bodyObj.stats);
+                else writeStore(pStatsKey, bodyObj);
+              } catch (_) {}
+              data = { result: { ok: true } };
+            } else {
+              data = { result: readStore(pStatsKey, {}) };
+            }
+          } else if (/\/leaderboards/i.test(fUrl)) {
+            data = {
+              result: {
+                entries: [],
+                ranges: [],
+                userRank: 0,
+                leaderboard: {
+                  name: 'top',
+                  title: { en: 'Top' },
+                  description: { invert_sort_order: false, score_format: { options: { decimal_offset: 0 }, type: 'numeric' } }
+                }
+              }
+            };
+          } else {
+            data = { result: {} };
+          }
         } else if (t === 'adv-manager') {
           if (act === 'get-disabled-state') data = { value: false };
           else if (act === 'adv-show-fullscreen') {
